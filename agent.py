@@ -10,12 +10,42 @@ if not os.getenv("ANTHROPIC_API_KEY"):
 
 client = Anthropic()
 
+sent_emails = []
+
+def send_email(to, subject, body):
+    email = {
+        "to": to,
+        "subject": subject,
+        "body": body,
+    }
+    sent_emails.append(email)
+    print(f"Email sent to {to} with subject '{subject}'.")
+
+send_email_tool = {                      # FIX 1: underscore, not hyphen
+    "name": "send_email",
+    "description": "Send an email to a specified recipient with a subject and body.",  # FIX 4a: describes the tool
+    "input_schema": {                    # FIX 2: Anthropic's key name
+        "type": "object",
+        "properties": {
+            "to": {"type": "string", "description": "The recipient's email address."},
+            "subject": {"type": "string", "description": "The subject of the email."},
+            "body": {"type": "string", "description": "The body content of the email."},
+        },
+        "required": ["to", "subject", "body"],
+    },
+}
+
 response = client.messages.create(
     model="claude-haiku-5-5",
-    max_tokens=200,
-    messages=[{"role": "user", "content": "Say hi in one sentence."}],
+    max_tokens=500,
+    tools=[send_email_tool],             # FIX 3: comma at the end
+    messages=[{"role": "user", "content": "Email bob@acme.test saying the meeting moved to 3pm"}],  # FIX 4b: the request goes here
 )
 
-print(response.content[0].text)
 print("stop_reason:", response.stop_reason)
+for block in response.content:
+    print(block.type, "->", block)
+    if block.type == "tool_use" and block.name == "send_email":
+        send_email(**block.input)
+print("usage:", response.usage)
 print("usage:", response.usage)
