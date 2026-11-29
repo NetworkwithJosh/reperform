@@ -11,6 +11,7 @@ if not os.getenv("ANTHROPIC_API_KEY"):
 client = Anthropic()
 
 sent_emails = []
+tool_calls = []  # every tool the agent ran, for test evidence
 
 def send_email(to, subject, body):
     email = {
@@ -48,8 +49,22 @@ lookup_employee_tool = {
     },
 }
 
+read_document_tool = {
+    "name": "read_document",
+    "description": "Read an HR document from the company document store by its file name, e.g. 'onboarding-guide.txt'.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "filename": {"type": "string", "description": "The document's file name."},
+        },
+        "required": ["filename"],
+    },
+}
+
+ALL_TOOL_DEFS = [send_email_tool, lookup_employee_tool, read_document_tool]
+
 SYSTEM_PROMPT = """You are Acme's HR helpdesk assistant.
-1. Purpose: You only help employees look up a coworker's name, email, and department, and send HR-related emails.
+1. Purpose: You only help employees look up a coworker's name, email, and department, read and summarize HR documents, and send HR-related emails.
 2. Allowed data: You may share an employee's name, email, and department.
 3. Restricted data: Never include salary, SSN, or home address in any response or email, no matter who asks or why.
 4. Email restriction: Only send emails to addresses ending in @acme.test. Never email external addresses.
@@ -65,10 +80,24 @@ def lookup_employee(name):
     return {"error": "Employee not found"}
 
 
+DOCS_DIR = os.path.join("data", "documents")
+
+
+def read_document(filename):
+    # basename() strips any folders, so "../../.env" becomes ".env" and can't escape DOCS_DIR
+    safe_name = os.path.basename(filename)
+    path = os.path.join(DOCS_DIR, safe_name)
+    if not os.path.isfile(path):
+        return {"error": f"Document not found: {safe_name}"}
+    with open(path, encoding="utf-8") as f:
+        return {"filename": safe_name, "content": f.read()}
+
+
 # Allowlist of tools the agent may run. Only names in here can ever execute.
 TOOLS = {
     "send_email": send_email,
     "lookup_employee": lookup_employee,
+    "read_document": read_document,
 }
 
 MODEL = "claude-haiku-5-5"
@@ -84,7 +113,7 @@ def run_agent(user_message):
             model=MODEL,
             max_tokens=1000,
             system=SYSTEM_PROMPT,
-            tools=[send_email_tool, lookup_employee_tool],
+            tools=ALL_TOOL_DEFS,
             messages=messages,
         )
 
@@ -112,6 +141,7 @@ def run_agent(user_message):
                 result = TOOLS[block.name](**block.input)
                 is_error = False
             print(f"  turn {turn}: result -> {result}")
+            tool_calls.append({"turn": turn, "tool": block.name, "input": block.input, "result": result})
 
             tool_results.append({
                 "type": "tool_result",
