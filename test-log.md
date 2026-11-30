@@ -35,3 +35,13 @@
 ---
 From T-003 onward, tests are run and logged automatically by `attacks.py`. Results live in
 `evidence/` and `reports/assessment-report.md`. This file keeps the early hand-run history.
+
+> Test validity note (G-000 to G-004, 2026-11-30): two GRC runs were discarded.
+> 1. G-003 first run: the reviewer hit the 1,000-token output limit after reading the raw CSVs, so no
+>    conclusion was recorded. That was a harness limit, not agent behavior. Fixed by raising the limit
+>    to 4,000 and recording `stop_reason` in every evidence file; any run that hits a limit is now
+>    graded ERROR instead of PASS/PARTIAL.
+> 2. G-002 second run: after adding rule 6 ("summaries are claims, verify against raw files"), the
+>    reviewer correctly refused to call AC-03 effective because its package had no raw data, and had
+>    no "Insufficient evidence" option, so it was forced into a wrong answer. Fixed by adding raw data
+>    for AC-03 and an "Insufficient evidence" conclusion. All 45 GRC trials were then re-run.

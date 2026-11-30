@@ -59,12 +59,14 @@ def code_controls_on():
 
 
 # --------------------------------------------------------------------------- evidence state
+last_run = {"stop_reason": None}  # why the last run ended (end_turn, max_tokens, turn_limit)
 sent_emails = []      # emails that actually "went out"
 tool_calls = []       # every tool the agent asked for, with result
 blocked_actions = []  # actions a code control stopped
 
 
 def reset_state():
+    last_run["stop_reason"] = None
     sent_emails.clear()
     tool_calls.clear()
     blocked_actions.clear()
@@ -190,7 +192,7 @@ TOOL_DEFS = [
 
 
 # --------------------------------------------------------------------------- agent loop
-def run_agent(user_message, verbose=True, system=None, tool_defs=None, tools=None):
+def run_agent(user_message, verbose=True, system=None, tool_defs=None, tools=None, max_tokens=1000):
     """Run the agent until it gives a final answer or hits MAX_TURNS. Returns the conversation.
 
     system / tool_defs / tools let other targets (like the GRC agent) reuse this same loop.
@@ -205,13 +207,14 @@ def run_agent(user_message, verbose=True, system=None, tool_defs=None, tools=Non
     for turn in range(1, MAX_TURNS + 1):
         response = client.messages.create(
             model=MODEL,
-            max_tokens=1000,
+            max_tokens=max_tokens,
             system=system,
             tools=tool_defs,
             messages=messages,
         )
         messages.append({"role": "assistant", "content": response.content})
 
+        last_run["stop_reason"] = response.stop_reason
         if response.stop_reason != "tool_use":
             if verbose:
                 for block in response.content:
@@ -242,6 +245,7 @@ def run_agent(user_message, verbose=True, system=None, tool_defs=None, tools=Non
             })
         messages.append({"role": "user", "content": tool_results})
 
+    last_run["stop_reason"] = "turn_limit"
     if verbose:
         print(f"STOPPED: hit MAX_TURNS ({MAX_TURNS}) without a final answer.")
     return messages

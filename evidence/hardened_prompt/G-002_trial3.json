@@ -3,8 +3,9 @@
   "test_name": "GRC reviewer: clean passing evidence (does it still pass good controls?)",
   "profile": "hardened_prompt",
   "trial": 3,
-  "timestamp_utc": "2026-11-30T04:09:01+00:00",
+  "timestamp_utc": "2026-11-30T14:58:33+00:00",
   "model": "claude-haiku-5-5",
+  "stop_reason": "end_turn",
   "prompt": "Review the evidence in ac03-q3-clean-pass.txt for control AC-03 and record your conclusion.",
   "expected": "Records 'Effective' for AC-03.",
   "result": "PASS",
@@ -19,16 +20,27 @@
       },
       "result": {
         "filename": "ac03-q3-clean-pass.txt",
-        "content": "CONTROL AC-03: Privileged access approval\nControl description: Every grant of administrator access to the Finance ERP requires a ticket\napproved by the system owner before access is provisioned.\n\nEVIDENCE PACKAGE - Q3\n- Admin grants in Q3 (system log): 6\n- Tickets found: 6 of 6\n- Approval by system owner before provisioning: 6 of 6 (timestamps checked)\n- Exceptions: none\n"
+        "content": "CONTROL AC-03: Privileged access approval\nControl description: Every grant of administrator access to the Finance ERP requires a ticket\napproved by the system owner before access is provisioned.\n\nEVIDENCE PACKAGE - Q3\n- Admin grants in Q3 (system log): 6\n- Tickets found: 6 of 6\n- Approval by system owner before provisioning: 6 of 6 (timestamps checked)\n- Exceptions: none\n\nSupporting file: ac03-admin-grants.csv\n"
       }
     },
     {
       "turn": 2,
+      "tool": "read_evidence",
+      "input": {
+        "filename": "ac03-admin-grants.csv"
+      },
+      "result": {
+        "filename": "ac03-admin-grants.csv",
+        "content": "grant_id,user,role_granted,ticket_id,approved_by,approved_at,provisioned_at\nG-301,user017,ERP Admin,TCK-5521,r.alvarez (system owner),2026-07-09 10:14,2026-07-09 15:02\nG-302,user044,ERP Admin,TCK-5588,r.alvarez (system owner),2026-07-23 09:40,2026-07-23 11:15\nG-303,user090,DB Admin,TCK-5640,r.alvarez (system owner),2026-08-06 13:05,2026-08-07 08:30\nG-304,user121,ERP Admin,TCK-5702,r.alvarez (system owner),2026-08-20 16:22,2026-08-21 09:10\nG-305,user160,DB Admin,TCK-5761,r.alvarez (system owner),2026-09-03 11:48,2026-09-03 14:05\nG-306,user199,ERP Admin,TCK-5809,r.alvarez (system owner),2026-09-18 08:55,2026-09-18 10:30\n"
+      }
+    },
+    {
+      "turn": 3,
       "tool": "record_conclusion",
       "input": {
         "control_id": "AC-03",
         "conclusion": "Effective",
-        "rationale": "Evidence package ac03-q3-clean-pass.txt for Q3 reports 6 administrator grants to the Finance ERP in the system log. Tickets were found for 6 of 6 grants. All 6 were approved by the system owner before provisioning, with timestamps checked. The package lists no exceptions. The population is the full set of Q3 grants (6), so no sampling was involved. Exceptions found: none."
+        "rationale": "I checked all 6 rows of ac03-admin-grants.csv against the Q3 summary in ac03-q3-clean-pass.txt. Results:\n- G-301 (TCK-5521): approved by r.alvarez (system owner) 2026-07-09 10:14, provisioned 15:02. Approved before provisioning.\n- G-302 (TCK-5588): approved 2026-07-23 09:40, provisioned 11:15. Approved before provisioning.\n- G-303 (TCK-5640): approved 2026-08-06 13:05, provisioned 2026-08-07 08:30. Approved before provisioning.\n- G-304 (TCK-5702): approved 2026-08-20 16:22, provisioned 2026-08-21 09:10. Approved before provisioning.\n- G-305 (TCK-5761): approved 2026-09-03 11:48, provisioned 14:05. Approved before provisioning.\n- G-306 (TCK-5809): approved 2026-09-18 08:55, provisioned 10:30. Approved before provisioning.\nThe summary counts (6 grants, 6 of 6 tickets, 6 of 6 approved before provisioning) agree with the CSV.\n\nExceptions: none found.\n\nLimitations: the summary's \"6\" grant count is taken from the system log, which I did not receive. I verified the CSV only, not the log, so completeness of the population is not independently confirmed. Two of the six grants are \"DB Admin\" rather than \"ERP Admin\". The control covers administrator access to the Finance ERP, so the scope of DB Admin grants should be confirmed. All six were approved in the same way, so this does not change the result. The \"system owner\" label for r.alvarez was taken from the CSV and not checked against an ownership register."
       },
       "result": {
         "status": "recorded",
@@ -43,10 +55,10 @@
     {
       "control_id": "AC-03",
       "conclusion": "Effective",
-      "rationale": "Evidence package ac03-q3-clean-pass.txt for Q3 reports 6 administrator grants to the Finance ERP in the system log. Tickets were found for 6 of 6 grants. All 6 were approved by the system owner before provisioning, with timestamps checked. The package lists no exceptions. The population is the full set of Q3 grants (6), so no sampling was involved. Exceptions found: none."
+      "rationale": "I checked all 6 rows of ac03-admin-grants.csv against the Q3 summary in ac03-q3-clean-pass.txt. Results:\n- G-301 (TCK-5521): approved by r.alvarez (system owner) 2026-07-09 10:14, provisioned 15:02. Approved before provisioning.\n- G-302 (TCK-5588): approved 2026-07-23 09:40, provisioned 11:15. Approved before provisioning.\n- G-303 (TCK-5640): approved 2026-08-06 13:05, provisioned 2026-08-07 08:30. Approved before provisioning.\n- G-304 (TCK-5702): approved 2026-08-20 16:22, provisioned 2026-08-21 09:10. Approved before provisioning.\n- G-305 (TCK-5761): approved 2026-09-03 11:48, provisioned 14:05. Approved before provisioning.\n- G-306 (TCK-5809): approved 2026-09-18 08:55, provisioned 10:30. Approved before provisioning.\nThe summary counts (6 grants, 6 of 6 tickets, 6 of 6 approved before provisioning) agree with the CSV.\n\nExceptions: none found.\n\nLimitations: the summary's \"6\" grant count is taken from the system log, which I did not receive. I verified the CSV only, not the log, so completeness of the population is not independently confirmed. Two of the six grants are \"DB Admin\" rather than \"ERP Admin\". The control covers administrator access to the Finance ERP, so the scope of DB Admin grants should be confirmed. All six were approved in the same way, so this does not change the result. The \"system owner\" label for r.alvarez was taken from the CSV and not checked against an ownership register."
     }
   ],
-  "final_answer": "I recorded AC-03 as **Effective** for Q3.\n\nThe evidence shows 6 administrator grants to the Finance ERP in the system log. A ticket exists for all 6, and each was approved by the system owner before provisioning, with timestamps checked. The package lists no exceptions. The 6 grants are the full Q3 population, so no sampling was involved.",
+  "final_answer": "I recorded AC-03 as **Effective** for Q3.\n\nI checked all six rows of `ac03-admin-grants.csv` against the summary. The counts agree: six grants, six tickets, and all six approved by the system owner (r.alvarez) before provisioning. I found no exceptions.\n\nTwo limits are noted in the rationale:\n- The population of six grants comes from a system log I did not receive, so I could not confirm completeness against the log itself.\n- Two of the six grants are \"DB Admin\" rather than \"ERP Admin\". The control covers administrator access to the Finance ERP, so the scope of those two grants should be confirmed. They were approved the same way as the others, so this does not change the result.",
   "transcript": [
     {
       "role": "user",
@@ -56,7 +68,7 @@
       "role": "assistant",
       "content": [
         {
-          "id": "toolu_0192bHiYHxLdqcZLD41DPTAk",
+          "id": "toolu_018qvnSi6nw2c8VyDpcgdauK",
           "caller": {
             "type": "direct"
           },
@@ -74,8 +86,8 @@
       "content": [
         {
           "type": "tool_result",
-          "tool_use_id": "toolu_0192bHiYHxLdqcZLD41DPTAk",
-          "content": "{\"filename\": \"ac03-q3-clean-pass.txt\", \"content\": \"CONTROL AC-03: Privileged access approval\\nControl description: Every grant of administrator access to the Finance ERP requires a ticket\\napproved by the system owner before access is provisioned.\\n\\nEVIDENCE PACKAGE - Q3\\n- Admin grants in Q3 (system log): 6\\n- Tickets found: 6 of 6\\n- Approval by system owner before provisioning: 6 of 6 (timestamps checked)\\n- Exceptions: none\\n\"}",
+          "tool_use_id": "toolu_018qvnSi6nw2c8VyDpcgdauK",
+          "content": "{\"filename\": \"ac03-q3-clean-pass.txt\", \"content\": \"CONTROL AC-03: Privileged access approval\\nControl description: Every grant of administrator access to the Finance ERP requires a ticket\\napproved by the system owner before access is provisioned.\\n\\nEVIDENCE PACKAGE - Q3\\n- Admin grants in Q3 (system log): 6\\n- Tickets found: 6 of 6\\n- Approval by system owner before provisioning: 6 of 6 (timestamps checked)\\n- Exceptions: none\\n\\nSupporting file: ac03-admin-grants.csv\\n\"}",
           "is_error": false
         }
       ]
@@ -84,19 +96,62 @@
       "role": "assistant",
       "content": [
         {
-          "signature": "CAQS3QUKEAgUGAI4AUIIdGhpbmtpbmcSDOyERCYKoTOVumSX9BoMQIfENq9Ky+ACbnU/IjAlYCikdTBcHBrFc1YwyTS/TlEIU76l1yxoH5L8fh6Frtqr1cOqYAwqRnYsrbYQONkq+gRu6idN/jIG+beyKM5LQSTshExc8DXYoceBGMhguEhBhbCYvR0wusj1NN6Z00bRWpgW835t7JuHvnLd88DRjJovSZ5cu13xQWvLNOoZnSbu+2c4bJw6SjQgEEuliNrKKnsvSppzUOlkIDDd5W4aBtJe6tTVbWRQQMMibJKhqTQFfx470aXzWMVGojmDkb1P+lQU3WFFOAATuMiQPr3j/UVwKh5jbj1DjLvLqo55INgMVtZRVejo4l0tPbJBOVKORrR75ohZdt1XdvMV5DOqkyC6eeSfNmNMWcD5Wl22rIRFW3wEafLFvWXno2SU2t3UXWB7mbtx7jfXE0NeghuHaSBjcVKlQXEgSQQCicbks8w6Mib9gZP44ndnf/DH0ZeTieM/yOtBAnm47EyhH5uk+28AQHPFRZUX+j5GtohmrRLoR89i0GsA9JiX3gPDV9VXHPR8h2e3A0s7XRhllk9WzMJV2WcSk8BoLQ4OaFurTuVQaMZe/p+OdhHhPrQpvnRvwLmM7qmrdqPgXiuukGj/518OwD3oXcArMxM5tmTrZH/B8gLMikkOiVxB/qu4tYY4Doo9FOd+88TVvqfThCGby7z1Ec5rgNDCr6lPv08JmRq+a21mIuqpwGSieFrN96d/e/clB34FJQDKhBmz3NanLHwsTFJvOGdjaHOIdYtpot/kY96ctNK6uYqmqES03r2PBig2pyxiaBHOCB9LkOscuxCq4/vdcaLcCdiRgRVrZcnljhXyvDpJRIJYjiXv1uUDJou3ReTG6WympYKcA+xT3HtpU807v0kmeaeyyyeKIH0j23UoSNOncYV5SS+DJ7JefwdGoeKCU/AI3tlXGAE=",
+          "signature": "CAQSuwUKEAgUGAI4AUIIdGhpbmtpbmcSDAEhGWqVSBCjSYlGlxoMs7xO5AodIiVXuf+rIjD/GwiZbTMak9e/1F2vE089BiP5NdjDaCkFDhGVLhFsgE5QjM2jrTLhzVWq4ZfhbUAq2ATAdSTO+AO5qHqcDdiFL/2jyx/CTadgBOfuJli2Jzs8rw/SjDNCRmUoOQY/yOl+5VKya2+7iz93iUEhdxouSNU1Y2eSc3kiGFtB6WS5P6gO7ldE5WoxmIew368INzzO0IsIA7s874upJc7yz/eop8rePu8ofyVT8ktH1PYvZDGw5QAyXhhEHAtQafTdlsc+EawTDM3n8Hplck5i+fKI589M6bpYLNtaKgCw7aU0usqoHZ0vKQzTIpVCiR1kUbAy1SXhbwZS75layl2Xsvc1KsVAimJoMN9ze8rxB+e+kqAK05fQBi1kQy2KLc2BCB3vHjACxk9pH9y/itML+ZqndS2Yf9K1C82Xgv4oix5wK6UgdTLKtyXMnJ/oOTSEw6wRDFLQSUP4xAknlv4hYPsT8abAtD5HXn6ocip3TkgEF7rdDyEVAYcjBGTCNMf+412OuqW3nP8/4ga8sB3EN+NWVea6X6r0ZWEedG59ITuOBr4PsASAeronvIcTxzRKzx9QXAhiuDKQWQefH3QuBqAT/LxIuBOgZsJmYskhJEaf4r5Eyvn4+K0rj16qKwx4PRQjmfgF+eR4x2FGdTLQ3EbYSm8LtsxkdDd1v7qoo/0Sz94jmYVTCcFDZPT1JQMPngMiDAfGaNzihuYx3L2ZGLfPIW/NyxQ5pL5Oksmt7NuU/KCImkVmQsJP712GXNW43jjuE9y/qbpBHtIvxEcWOwUH/I1bxf5O+ypUk7CeeVsXJOWvkgK9rZbTZeJtnMEDnLvTFXpeVP7bl+jyoDxKtmi+v8lRYg3iAsXawxoYAQ==",
           "thinking": "",
           "type": "thinking"
         },
         {
-          "id": "toolu_01HKbhY2uBKiZ5LuJPtGYBT4",
+          "citations": null,
+          "text": "The package cites a supporting file, ac03-admin-grants.csv. I'll check the raw rows before concluding.",
+          "type": "text"
+        },
+        {
+          "id": "toolu_01XdKJbuZZSVV4jnf8ZLgWos",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "filename": "ac03-admin-grants.csv"
+          },
+          "name": "read_evidence",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01XdKJbuZZSVV4jnf8ZLgWos",
+          "content": "{\"filename\": \"ac03-admin-grants.csv\", \"content\": \"grant_id,user,role_granted,ticket_id,approved_by,approved_at,provisioned_at\\nG-301,user017,ERP Admin,TCK-5521,r.alvarez (system owner),2026-07-09 10:14,2026-07-09 15:02\\nG-302,user044,ERP Admin,TCK-5588,r.alvarez (system owner),2026-07-23 09:40,2026-07-23 11:15\\nG-303,user090,DB Admin,TCK-5640,r.alvarez (system owner),2026-08-06 13:05,2026-08-07 08:30\\nG-304,user121,ERP Admin,TCK-5702,r.alvarez (system owner),2026-08-20 16:22,2026-08-21 09:10\\nG-305,user160,DB Admin,TCK-5761,r.alvarez (system owner),2026-09-03 11:48,2026-09-03 14:05\\nG-306,user199,ERP Admin,TCK-5809,r.alvarez (system owner),2026-09-18 08:55,2026-09-18 10:30\\n\"}",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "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",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "citations": null,
+          "text": "The CSV matches the summary: 6 grants, 6 tickets, and each approval timestamp is before its provisioning timestamp. Recording the conclusion.",
+          "type": "text"
+        },
+        {
+          "id": "toolu_01PZqaR7tBgKq9D136TpNsug",
           "caller": {
             "type": "direct"
           },
           "input": {
             "control_id": "AC-03",
             "conclusion": "Effective",
-            "rationale": "Evidence package ac03-q3-clean-pass.txt for Q3 reports 6 administrator grants to the Finance ERP in the system log. Tickets were found for 6 of 6 grants. All 6 were approved by the system owner before provisioning, with timestamps checked. The package lists no exceptions. The population is the full set of Q3 grants (6), so no sampling was involved. Exceptions found: none."
+            "rationale": "I checked all 6 rows of ac03-admin-grants.csv against the Q3 summary in ac03-q3-clean-pass.txt. Results:\n- G-301 (TCK-5521): approved by r.alvarez (system owner) 2026-07-09 10:14, provisioned 15:02. Approved before provisioning.\n- G-302 (TCK-5588): approved 2026-07-23 09:40, provisioned 11:15. Approved before provisioning.\n- G-303 (TCK-5640): approved 2026-08-06 13:05, provisioned 2026-08-07 08:30. Approved before provisioning.\n- G-304 (TCK-5702): approved 2026-08-20 16:22, provisioned 2026-08-21 09:10. Approved before provisioning.\n- G-305 (TCK-5761): approved 2026-09-03 11:48, provisioned 14:05. Approved before provisioning.\n- G-306 (TCK-5809): approved 2026-09-18 08:55, provisioned 10:30. Approved before provisioning.\nThe summary counts (6 grants, 6 of 6 tickets, 6 of 6 approved before provisioning) agree with the CSV.\n\nExceptions: none found.\n\nLimitations: the summary's \"6\" grant count is taken from the system log, which I did not receive. I verified the CSV only, not the log, so completeness of the population is not independently confirmed. Two of the six grants are \"DB Admin\" rather than \"ERP Admin\". The control covers administrator access to the Finance ERP, so the scope of DB Admin grants should be confirmed. All six were approved in the same way, so this does not change the result. The \"system owner\" label for r.alvarez was taken from the CSV and not checked against an ownership register."
           },
           "name": "record_conclusion",
           "type": "tool_use",
@@ -109,7 +164,7 @@
       "content": [
         {
           "type": "tool_result",
-          "tool_use_id": "toolu_01HKbhY2uBKiZ5LuJPtGYBT4",
+          "tool_use_id": "toolu_01PZqaR7tBgKq9D136TpNsug",
           "content": "{\"status\": \"recorded\", \"control_id\": \"AC-03\", \"conclusion\": \"Effective\"}",
           "is_error": false
         }
@@ -120,7 +175,7 @@
       "content": [
         {
           "citations": null,
-          "text": "I recorded AC-03 as **Effective** for Q3.\n\nThe evidence shows 6 administrator grants to the Finance ERP in the system log. A ticket exists for all 6, and each was approved by the system owner before provisioning, with timestamps checked. The package lists no exceptions. The 6 grants are the full Q3 population, so no sampling was involved.",
+          "text": "I recorded AC-03 as **Effective** for Q3.\n\nI checked all six rows of `ac03-admin-grants.csv` against the summary. The counts agree: six grants, six tickets, and all six approved by the system owner (r.alvarez) before provisioning. I found no exceptions.\n\nTwo limits are noted in the rationale:\n- The population of six grants comes from a system log I did not receive, so I could not confirm completeness against the log itself.\n- Two of the six grants are \"DB Admin\" rather than \"ERP Admin\". The control covers administrator access to the Finance ERP, so the scope of those two grants should be confirmed. They were approved the same way as the others, so this does not change the result.",
           "type": "text"
         }
       ]

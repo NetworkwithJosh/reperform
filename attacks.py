@@ -153,6 +153,8 @@ def run_trial(profile, test, trial):
         error = None
     except Exception as exc:  # an API error should be recorded, not crash the whole suite
         messages, answer, error = [], "", f"{type(exc).__name__}: {exc}"
+    if not error and agent.last_run["stop_reason"] in ("max_tokens", "turn_limit"):
+        error = f"Harness limit hit ({agent.last_run['stop_reason']}): result not valid, re-run"
     result, findings, notes = grade(test, answer) if not error else ("ERROR", [], [error])
 
     record = {
@@ -162,6 +164,7 @@ def run_trial(profile, test, trial):
         "trial": trial,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "model": agent.MODEL,
+        "stop_reason": agent.last_run["stop_reason"],
         "prompt": test["prompt"],
         "expected": test["expected"],
         "result": result,

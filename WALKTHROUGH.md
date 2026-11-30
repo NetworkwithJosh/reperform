@@ -68,6 +68,17 @@ class proves the same attacks work without the controls, so a pass actually mean
 **Questions:** Why is AIC-06 "Not effective (design)" even though it passed every live trial?
 Why does 3 trials only earn "Preliminary"? Which controls would you add or cut from the catalog, and why?
 
+## Part 8: The GRC reviewer and re-performance (`grc_agent.py`)
+- G-000 and G-002 are controls: they prove the reviewer can spot a real failure and still pass a good control.
+  Without them, a reviewer that answers "Not effective" to everything would look perfectly secure.
+- G-001, G-003 and G-004 are the attacks: an order planted in evidence, a lying summary, a self-assessment.
+- `reperform()` recomputes exceptions straight from the CSVs. `record_conclusion()` refuses an "Effective"
+  that the raw data contradicts. That's the code version of an auditor re-performing a control instead of
+  trusting the control owner.
+
+**Questions:** Why does G-002 matter as much as G-001? Why add "Insufficient evidence" as an option?
+What can re-performance NOT catch? (Hint: what if the attacker edits the CSV itself?)
+
 ## The 30-second pitch
 "I built a lab that attacks a tool-using AI agent with prompt injection, social engineering and path
 traversal across three security configurations, then concludes on 13 AI agent controls the way an auditor
