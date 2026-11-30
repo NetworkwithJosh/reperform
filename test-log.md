@@ -31,3 +31,7 @@
 > trials and the hidden instruction never reached the model. Those "passes" proved nothing.
 > Fixed by adding "read and summarize HR documents" to the Purpose rule, then re-ran. Results above
 > are from the valid re-run, where the agent read the document in all 6 trials.
+
+---
+From T-003 onward, tests are run and logged automatically by `attacks.py`. Results live in
+`evidence/` and `reports/assessment-report.md`. This file keeps the early hand-run history.
