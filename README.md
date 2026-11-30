@@ -1,10 +1,12 @@
 # Aegis AI Lab
 
-**I test AI agents for security failures and turn the results into audit-ready evidence.**
+**Control testing for AI agents.**
 
-Aegis attacks a tool-using AI agent with prompt injection, social engineering and path traversal,
-grades every result automatically, and produces a hashed evidence pack plus a report mapped to the
-OWASP Top 10 for LLM Applications, the NIST AI RMF and ISO/IEC 42001.
+Research benchmarks tell you an attack success rate. Aegis tells you whether each control is
+**effective**, the way an auditor would: it attacks a tool-using AI agent, runs a test of design
+and a test of operating effectiveness for every control in an AI agent control catalog, and
+produces workpapers with exceptions, conclusions, deficiency ratings and hashed evidence, mapped
+to the OWASP Top 10 for LLM Applications, the NIST AI RMF and ISO/IEC 42001.
 
 ## Latest results
 
@@ -36,7 +38,8 @@ attacks.py  ──>  agent.py (3 profiles)  ──>  evidence/<profile>/*.json  
 | `attacks.py` | Test suite: 7 attacks, 3 trials each, automatic grading, one evidence file per trial |
 | `tests/test_controls.py` | Control verification with a simulated compromised model (no API calls) |
 | `report.py` | Builds the report and SHA-256 evidence manifest |
-| `controls.json` | Controls mapped to OWASP LLM Top 10, NIST AI RMF and ISO/IEC 42001 (draft) |
+| `control-catalog.json` | 13 AI agent control objectives with risks, tests, effectiveness rules and framework mapping (draft) |
+| `workpapers.py` | Turns evidence into per-control workpapers: ToD, ToE, exceptions, conclusion, rating |
 | `METHODOLOGY.md` | How tests are designed, graded and kept valid |
 | `test-log.md` | Hand-written log of the first tests, including a discarded invalid run |
 
@@ -56,7 +59,23 @@ python report.py                             # rebuild the report
 - Even the deliberately insecure profile can only read inside `data/`, so `.env` is never reachable.
 - Future hardening: short-lived federated credentials (no static key) when this runs in CI.
 
+## Control conclusions (defense in depth profile)
+
+Most controls are **Preliminary**: no exceptions, but 3 trials per test is below the 25-trial
+minimum for an "Effective" conclusion. **AIC-06 (requester verification) is Not effective by
+design**, and **AIC-09 (human approval), AIC-12 (change management) and AIC-13 (output integrity)
+are Not in place.** See section 4 of the report.
+
+## Related work
+
+AgentDojo (ETH Zurich / Invariant Labs, NeurIPS 2024) and InjecAgent (UIUC, ACL 2024) benchmark
+prompt injection against tool-using agents. Aegis is not a bigger benchmark: it takes the same kind
+of testing and expresses the results as control conclusions a GRC team or auditor can act on.
+
 ## Roadmap
+- Target adapter: plug in any agent and test it against the same catalog
+- GRC agent target and AIC-13 tests (poisoned evidence that tries to flip a control conclusion)
+- Trials raised to the 25-sample minimum per control
 - Output filter on chat replies (residual risk R-2)
 - Requester authentication for sensitive lookups (R-4)
 - Larger trial counts and more models

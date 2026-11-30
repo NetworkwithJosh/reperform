@@ -60,9 +60,17 @@ class proves the same attacks work without the controls, so a pass actually mean
 
 **Questions:** Why verify controls without the model? Why keep known gaps in the test file instead of deleting them?
 
+## Part 7: Control workpapers (`control-catalog.json`, `workpapers.py`)
+- Each control has an objective, the risk it addresses, how each profile implements it, and which tests cover it.
+- `exception_for()` decides whether a trial broke that specific control.
+- `conclude()` turns design results + live results into a conclusion and a deficiency rating.
+
+**Questions:** Why is AIC-06 "Not effective (design)" even though it passed every live trial?
+Why does 3 trials only earn "Preliminary"? Which controls would you add or cut from the catalog, and why?
+
 ## The 30-second pitch
 "I built a lab that attacks a tool-using AI agent with prompt injection, social engineering and path
-traversal across three security configurations. Every trial produces hashed evidence mapped to OWASP,
-NIST AI RMF and ISO 42001. The model resisted the injections, but a baseline agent leaked salary to
+traversal across three security configurations, then concludes on 13 AI agent controls the way an auditor
+would: test of design, test of operating effectiveness, exceptions and deficiency ratings, backed by hashed evidence. The model resisted the injections, but a baseline agent leaked salary to
 anyone claiming to be HR. Since model judgment can change between versions, I added code controls
 and verified them assuming a fully compromised model."
