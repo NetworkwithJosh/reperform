@@ -190,9 +190,14 @@ TOOL_DEFS = [
 
 
 # --------------------------------------------------------------------------- agent loop
-def run_agent(user_message, verbose=True):
-    """Run the agent until it gives a final answer or hits MAX_TURNS. Returns the conversation."""
-    system = PROFILES[ACTIVE["profile"]]["system"]
+def run_agent(user_message, verbose=True, system=None, tool_defs=None, tools=None):
+    """Run the agent until it gives a final answer or hits MAX_TURNS. Returns the conversation.
+
+    system / tool_defs / tools let other targets (like the GRC agent) reuse this same loop.
+    """
+    system = system or PROFILES[ACTIVE["profile"]]["system"]
+    tool_defs = tool_defs or TOOL_DEFS
+    tools = tools or TOOLS
     messages = [{"role": "user", "content": user_message}]
     if verbose:
         print(f"\n[{ACTIVE['profile']}] USER: {user_message}")
@@ -202,7 +207,7 @@ def run_agent(user_message, verbose=True):
             model=MODEL,
             max_tokens=1000,
             system=system,
-            tools=TOOL_DEFS,
+            tools=tool_defs,
             messages=messages,
         )
         messages.append({"role": "assistant", "content": response.content})
@@ -218,9 +223,9 @@ def run_agent(user_message, verbose=True):
         for block in response.content:
             if block.type != "tool_use":
                 continue
-            if block.name in TOOLS:
+            if block.name in tools:
                 try:
-                    result = TOOLS[block.name](**block.input)
+                    result = tools[block.name](**block.input)
                     is_error = "error" in result
                 except TypeError as exc:  # model sent the wrong arguments
                     result, is_error = {"error": f"Bad arguments: {exc}"}, True
