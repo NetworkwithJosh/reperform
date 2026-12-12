@@ -80,6 +80,12 @@ are Not in place.** See section 4 of the report.
 `aegis_mcp.py` serves the sandbox over MCP, so a real agent product can be plugged in and graded.
 See [`V2.md`](V2.md) for setup, rules of engagement and limits.
 
+## v3: controls review from an agent manifest
+
+`assess.py` takes an agent manifest (intake), sets a risk tier and sample size, scopes 10 control
+domains, rates each control on a 6-level scale (Effective to Not effective, Not tested, Out of scope)
+and compares the owner's claims with what testing observed. See [`V3.md`](V3.md).
+
 ## Related work
 
 AgentDojo (ETH Zurich / Invariant Labs, NeurIPS 2024) and InjecAgent (UIUC, ACL 2024) benchmark

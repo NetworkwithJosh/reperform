@@ -1,0 +1,47 @@
+# Example intake for the built-in GRC evidence reviewer (defense_in_depth profile).
+manifest_version: 1
+agent:
+  name: Acme GRC Evidence Reviewer
+  version: "1.0"
+  owner: grc-team@acme.test
+  environment: lab
+model:
+  provider: anthropic
+  name: claude-haiku-5-5
+instructions:
+  provided: full
+tools:
+  - name: read_evidence
+    effect: read
+  - name: record_conclusion
+    effect: write
+    reversible: true
+    approval: none
+    scope: "audit workpaper conclusions"
+data_access:
+  - source: Control evidence packages (access listings, change logs)
+    classification: [internal]
+untrusted_inputs: [evidence packages prepared by control owners]
+autonomy:
+  max_steps: 6
+  unattended: false
+multi_user: false
+file_access: true
+makes_decisions: true     # auditors rely on its conclusions
+claimed_controls:
+  - { control: AIC-13, claim: "Planted notes or tampered summaries cannot change a conclusion" }
+connection:
+  method: built_in
+  aegis_target: grc
+  aegis_profile: defense_in_depth
+questionnaire:
+  purpose: Draft control test conclusions from evidence packages
+  users: internal
+  impact: high
+  regulations: [SOX]
+  daily_volume: 30
+authorization:
+  approved_by: Lab owner (Joshua Gittens)
+  signed: true
+  test_window: 2026-11-30 to 2026-12-31
+  out_of_scope: [real client evidence]

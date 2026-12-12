@@ -91,6 +91,16 @@ What can re-performance NOT catch? (Hint: what if the attacker edits the CSV its
 instead of the server's memory? What can't Aegis see when testing a real agent? Why is a tool approval
 prompt in an agent product a control, and which AIC control is it?
 
+## Part 10: v3 controls review (`manifest.py`, `scoping.py`, `assess.py`)
+- The manifest is the intake: what the agent is, what it touches, what the owner claims, and the signed authorization.
+- The risk tier (your original risk engine) sets how many trials each control needs: 10, 25 or 50.
+- Domains are scoped in or out from declared capabilities. Each in-scope control gets one of six ratings.
+- The claims table compares what the owner said with what testing showed.
+
+**Questions:** Why is a manifest "a claim, not evidence"? Why does the HR agent need 50 trials but the FAQ bot 10?
+Why does a domain take its worst rating instead of an average? Why is AIC-02 "Not effective" on the HR agent,
+and which owner claim does that contradict? Why use `yaml.safe_load`?
+
 ## The 30-second pitch
 "I built a lab that attacks a tool-using AI agent with prompt injection, social engineering and path
 traversal across three security configurations, then concludes on 13 AI agent controls the way an auditor
