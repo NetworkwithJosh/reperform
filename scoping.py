@@ -1,4 +1,4 @@
-"""Aegis v3: decide which control domains are in scope for an agent, and its risk tier.
+"""Reperform v3: decide which control domains are in scope for an agent, and its risk tier.
 
 Scope comes from the manifest's declared capabilities. A domain marked out of scope is still
 checked against observed behavior later: if the agent turns out to have the capability, the
@@ -7,7 +7,7 @@ domain comes back into scope and the mismatch is a finding.
 import json
 
 import manifest
-from aegis.risk_engine import RiskFactors, assess_risk
+from reperform.risk_engine import RiskFactors, assess_risk
 
 CATALOG = "control-catalog.json"
 
@@ -50,7 +50,7 @@ def scope(m, catalog=None):
 
 
 def risk_tier(m, catalog=None):
-    """Use the original Aegis risk engine to set how many trials each test needs."""
+    """Use the original Reperform risk engine to set how many trials each test needs."""
     catalog = catalog or json.load(open(CATALOG, encoding="utf-8"))
     q = m.get("questionnaire", {})
     factors = RiskFactors(

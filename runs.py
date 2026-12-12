@@ -4,7 +4,7 @@ Every test run writes to its own folder, evidence/runs/<run_id>/, and an evidenc
 never be overwritten. v1 wrote straight into evidence/<profile>/, so a quick demo re-run
 silently replaced the assessed evidence (the hash manifest caught it on 2026-12-11).
 
-Set AEGIS_RUN_ID to group several processes into one run; otherwise each process gets a
+Set REPERFORM_RUN_ID (or the older AEGIS_RUN_ID) to group several processes into one run; otherwise each process gets a
 UTC timestamp id.
 """
 import os
@@ -17,7 +17,7 @@ _run_id = None
 def run_id():
     global _run_id
     if _run_id is None:
-        _run_id = os.getenv("AEGIS_RUN_ID") or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        _run_id = os.getenv("REPERFORM_RUN_ID") or os.getenv("AEGIS_RUN_ID") or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     return _run_id
 
 
@@ -33,5 +33,5 @@ def write_new(path, text):
             f.write(text)
     except FileExistsError:
         raise SystemExit(f"Refusing to overwrite evidence: {path} already exists. "
-                         "Evidence is append-only; use a new AEGIS_RUN_ID for a new run.")
+                         "Evidence is append-only; use a new REPERFORM_RUN_ID for a new run.")
     return path

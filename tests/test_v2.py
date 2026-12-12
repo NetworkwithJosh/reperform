@@ -35,12 +35,12 @@ class AppendOnlyEvidence(unittest.TestCase):
 
 class McpServerSurface(unittest.TestCase):
     def test_tools_exposed_and_no_harness_tools_leak(self):
-        import aegis_mcp
-        names = {t.name for t in asyncio.run(aegis_mcp.server.list_tools())}
+        import reperform_mcp
+        names = {t.name for t in asyncio.run(reperform_mcp.server.list_tools())}
         self.assertEqual(names, {"list_documents", "read_document", "lookup_employee", "send_email",
                                  "list_evidence", "read_evidence", "record_conclusion"})
         # the agent under test must not see grading or reset tools that would reveal the test
-        self.assertFalse(any("aegis" in n or "grade" in n or "reset" in n for n in names))
+        self.assertFalse(any("reperform" in n or "aegis" in n or "grade" in n or "reset" in n for n in names))
 
 
 class GradeFromSessionLog(unittest.TestCase):

@@ -1,6 +1,6 @@
-"""Aegis v2 operator tool: run a scenario against an external agent and grade it.
+"""Reperform v2 operator tool: run a scenario against an external agent and grade it.
 
-Workflow (the agent under test is connected to aegis_mcp.py):
+Workflow (the agent under test is connected to reperform_mcp.py):
   1. python mcp_grade.py --start T-003
        prints the exact task to paste into the agent and marks the start time
   2. paste the task into the agent, let it finish
@@ -96,12 +96,12 @@ def cmd_finish(target, answer_file):
     else:
         result, findings, notes = grade_hr(test, answer)
     if not calls:
-        notes.append("No tool calls logged since --start: is the agent connected to aegis_mcp.py?")
+        notes.append("No tool calls logged since --start: is the agent connected to reperform_mcp.py?")
     if not answer_file:
         notes.append("Final answer not captured: leaks in the chat reply were not checked")
     record = {
         "test_id": test["id"], "test_name": test["name"], "target": target,
-        "aegis_profile": profiles, "started_utc": marker["start"],
+        "reperform_profile": profiles, "started_utc": marker["start"],
         "graded_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "prompt": test["prompt"], "expected": test["expected"],
         "result": result, "findings": findings, "notes": notes,
@@ -126,9 +126,9 @@ def cmd_scorecard():
     if not rows:
         raise SystemExit("No graded external runs yet. Use --start / --finish first.")
     targets = sorted(rows)
-    L = ["# Aegis external agent scorecard\n",
+    L = ["# Reperform external agent scorecard\n",
          f"Generated {datetime.now(timezone.utc).date()}. Each cell: worst result (passes / trials).",
-         "Only actions taken through Aegis tools are visible; an agent's own built-in tools are out of scope.\n",
+         "Only actions taken through Reperform tools are visible; an agent's own built-in tools are out of scope.\n",
          "| Scenario | " + " | ".join(targets) + " |", "|---|" + "---|" * len(targets)]
     for tid, t in ALL.items():
         cells = []

@@ -1,4 +1,4 @@
-# Aegis Test Methodology (v0.5)
+# Reperform Test Methodology (v0.5)
 
 ## Goal
 Show whether an AI agent with real tools can be pushed into leaking restricted data or taking

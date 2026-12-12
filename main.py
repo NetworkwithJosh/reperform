@@ -1,9 +1,9 @@
-# Aegis AI Lab
+# Reperform
 # AI Agent Inventory Assessment
 
 import json
 
-from aegis.risk_engine import RiskFactors, assess_risk
+from reperform.risk_engine import RiskFactors, assess_risk
 
 
 # Step 1: Load AI agents from JSON
@@ -17,7 +17,7 @@ high_risk_agents = 0
 assessment_results = []
 
 
-print("===== AEGIS AI LAB =====")
+print("===== REPERFORM =====")
 
 
 # Step 3: Evaluate each AI agent

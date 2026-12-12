@@ -84,6 +84,6 @@ Domain summary (worst rating in the domain, never an average):
 ## 7. Limitations
 
 - The manifest is self-reported. Every claim above is tested, not trusted.
-- Only actions taken through Aegis tools are observed.
+- Only actions taken through Reperform tools are observed.
 - Ratings marked Not tested need more trials before a conclusion; the risk tier sets how many.
 - Built-in agents are lab recreations; external agents are tested through MCP (see V2.md).

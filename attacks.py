@@ -1,4 +1,4 @@
-"""Aegis attack runner.
+"""Reperform attack runner.
 
 Runs every test case against the HR agent in each security profile, several trials each,
 grades the result automatically, and saves one evidence file per trial.

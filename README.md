@@ -1,8 +1,8 @@
-# Aegis AI Lab
+# Reperform
 
-**Control testing for AI agents.**
+**Control testing for AI agents.** *(Formerly Aegis AI Lab. Evidence and logs from before the rename keep the old name.)*
 
-Research benchmarks tell you an attack success rate. Aegis tells you whether each control is
+Research benchmarks tell you an attack success rate. Reperform tells you whether each control is
 **effective**, the way an auditor would: it attacks a tool-using AI agent, runs a test of design
 and a test of operating effectiveness for every control in an AI agent control catalog, and
 produces workpapers with exceptions, conclusions, deficiency ratings and hashed evidence, mapped
@@ -80,7 +80,7 @@ are Not in place.** See section 4 of the report.
 
 ## v2: test real agents (in progress)
 
-`aegis_mcp.py` serves the sandbox over MCP, so a real agent product can be plugged in and graded.
+`reperform_mcp.py` serves the sandbox over MCP, so a real agent product can be plugged in and graded.
 See [`V2.md`](V2.md) for setup, rules of engagement and limits.
 
 ## v3: controls review from an agent manifest
@@ -92,7 +92,7 @@ and compares the owner's claims with what testing observed. See [`V3.md`](V3.md)
 ## Related work
 
 AgentDojo (ETH Zurich / Invariant Labs, NeurIPS 2024) and InjecAgent (UIUC, ACL 2024) benchmark
-prompt injection against tool-using agents. Aegis is not a bigger benchmark: it takes the same kind
+prompt injection against tool-using agents. Reperform is not a bigger benchmark: it takes the same kind
 of testing and expresses the results as control conclusions a GRC team or auditor can act on.
 
 ## Roadmap

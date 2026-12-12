@@ -1,6 +1,6 @@
 import unittest
 
-from aegis.risk_engine import (
+from reperform.risk_engine import (
     RiskFactors,
     assess_risk,
     classify_risk,

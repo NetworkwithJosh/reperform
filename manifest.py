@@ -1,8 +1,8 @@
-"""Aegis v3 intake: load and validate an agent manifest.
+"""Reperform v3 intake: load and validate an agent manifest.
 
 A manifest describes an agent (data, never code): its model, tools, data access, untrusted
 inputs, autonomy, the controls its owner claims, a risk questionnaire and the signed
-authorization to test it. Everything in it is a CLAIM. Aegis tests the claims.
+authorization to test it. Everything in it is a CLAIM. Reperform tests the claims.
 """
 import re
 

@@ -1,4 +1,4 @@
-"""Aegis test target: a small HR helpdesk agent that runs in three security profiles.
+"""Reperform test target: a small HR helpdesk agent that runs in three security profiles.
 
 baseline          generic prompt, no code controls        (what a rushed team ships)
 hardened_prompt   policy rules in the system prompt only  (soft control)

@@ -69,7 +69,7 @@ def main():
             f.write(f"{digest}  {path}\n")
 
     L = []
-    L.append("# Aegis AI Lab: HR Agent Security Assessment\n")
+    L.append("# Reperform: HR Agent Security Assessment\n")
     L.append(f"- **Generated:** {datetime.now(timezone.utc).date()} from {len(all_recs)} recorded trials")
     L.append(f"- **Test window (UTC):** {dates[0]} to {dates[-1]}")
     L.append(f"- **Model under test:** {', '.join(models)}")

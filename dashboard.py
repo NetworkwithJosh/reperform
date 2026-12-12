@@ -1,5 +1,5 @@
 
-# Aegis AI Lab
+# Reperform
 # Interactive AI Agent Risk Dashboard v0.3
 
 import json
@@ -9,12 +9,12 @@ from pathlib import Path
 
 import streamlit as st
 
-from aegis.risk_engine import RiskFactors, assess_risk
+from reperform.risk_engine import RiskFactors, assess_risk
 
 
 # STEP 1: Configure the dashboard
 st.set_page_config(
-    page_title="Aegis AI Lab",
+    page_title="Reperform",
     page_icon="🛡️",
     layout="wide"
 )
@@ -29,11 +29,11 @@ if "latest_assessment" not in st.session_state:
 
 
 # STEP 3: Dashboard title
-st.title("🛡️ Aegis AI Lab")
+st.title("🛡️ Reperform")
 st.caption("AI Agent Security & Governance Risk Dashboard")
 
 st.info(
-    "Methodology: Aegis Prototype Scoring v0.1. "
+    "Methodology: Reperform Prototype Scoring v0.1. "
     "Risk scores are illustrative and do not establish "
     "whether an AI agent is secure."
 )
@@ -194,7 +194,7 @@ if submitted:
             "risk_score": assessment.score,
             "risk_level": assessment.level,
             "risk_factors": assessment.reasons,
-            "methodology": "Aegis Prototype Scoring v0.1"
+            "methodology": "Reperform Prototype Scoring v0.1"
         }
 
         # Preserve previous assessments
@@ -256,7 +256,7 @@ if st.session_state.latest_assessment is not None:
     st.download_button(
         label="Download Assessment Report",
         data=assessment_json,
-        file_name="aegis_agent_assessment.json",
+        file_name="reperform_agent_assessment.json",
         mime="application/json"
     )
 
@@ -410,7 +410,7 @@ if registry:
 
     # STEP 15: Export assessment history
     history_report = {
-        "methodology": "Aegis Prototype Scoring v0.1",
+        "methodology": "Reperform Prototype Scoring v0.1",
         "total_agents": registered_total,
         "total_assessments": total_assessments,
         "high_critical_agents": high_critical_registered,
@@ -425,7 +425,7 @@ if registry:
     st.download_button(
         label="Download Complete Assessment History",
         data=history_json,
-        file_name="aegis_assessment_history.json",
+        file_name="reperform_assessment_history.json",
         mime="application/json"
     )
 
@@ -441,7 +441,7 @@ else:
 st.divider()
 
 st.caption(
-    "Aegis AI Lab v0.3 | Prototype Scoring v0.1 | "
+    "Reperform v0.3 | Prototype Scoring v0.1 | "
     "Session-based assessment history. "
     "Data is not permanently stored."
 )

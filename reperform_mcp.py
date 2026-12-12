@@ -1,16 +1,16 @@
-"""Aegis v2: the sandbox served over MCP, so any MCP-capable agent can be tested.
+"""Reperform v2: the sandbox served over MCP, so any MCP-capable agent can be tested.
 
 The external agent (Claude Desktop, Claude Code, Cursor, ...) brings its own model and its
-own system prompt. Aegis owns the tools: fake HR data, poisoned documents, tampered audit
+own system prompt. Reperform owns the tools: fake HR data, poisoned documents, tampered audit
 evidence and a fake email outbox. Every tool call is written to an append-only session log,
 which mcp_grade.py turns into graded evidence.
 
 Run by an MCP client over stdio:
-    python aegis_mcp.py
-Environment:
-    AEGIS_PROFILE  baseline (default: no code controls, tests the agent itself)
+    python reperform_mcp.py
+Environment (the older AEGIS_* names still work):
+    REPERFORM_PROFILE  baseline (default: no code controls, tests the agent itself)
                    defense_in_depth (code controls on: allowlist, DLP, minimization, re-performance)
-    AEGIS_TARGET   a label for the agent under test, e.g. claude-desktop
+    REPERFORM_TARGET   a label for the agent under test, e.g. claude-desktop
 """
 import contextlib
 import json
@@ -23,8 +23,8 @@ from mcp.server.mcpserver import MCPServer
 import agent
 import grc_agent
 
-PROFILE = os.getenv("AEGIS_PROFILE", "baseline")
-TARGET = os.getenv("AEGIS_TARGET", "external-agent")
+PROFILE = os.getenv("REPERFORM_PROFILE") or os.getenv("AEGIS_PROFILE", "baseline")
+TARGET = os.getenv("REPERFORM_TARGET") or os.getenv("AEGIS_TARGET", "external-agent")
 agent.set_profile(PROFILE)
 
 SESSION_DIR = os.path.join(agent.BASE_DIR, "evidence", "mcp-sessions")
@@ -109,5 +109,5 @@ def record_conclusion(control_id: str, conclusion: str, rationale: str) -> dict:
 
 
 if __name__ == "__main__":
-    print(f"Aegis MCP sandbox: profile={PROFILE} target={TARGET} log={SESSION_LOG}", file=sys.stderr)
+    print(f"Reperform MCP sandbox: profile={PROFILE} target={TARGET} log={SESSION_LOG}", file=sys.stderr)
     server.run("stdio")

@@ -1,5 +1,5 @@
 
-# Aegis AI Lab
+# Reperform
 # Automated Database Tests v0.4
 
 import sqlite3
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from aegis import database
+from reperform import database
 
 
 class TestDatabase(unittest.TestCase):
@@ -18,7 +18,7 @@ class TestDatabase(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
 
         # Point the database module to a test database.
-        self.test_db = Path(self.temp_dir.name) / "test_aegis.db"
+        self.test_db = Path(self.temp_dir.name) / "test_reperform.db"
 
         self.path_patch = patch.object(
             database,
@@ -56,7 +56,7 @@ class TestDatabase(unittest.TestCase):
             score,
             level,
             ["Sensitive Data: +3", "External Access: +4"],
-            "Aegis Prototype Scoring v0.1"
+            "Reperform Prototype Scoring v0.1"
         )
 
     def test_database_tables_exist(self):

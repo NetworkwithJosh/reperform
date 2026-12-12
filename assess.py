@@ -1,4 +1,4 @@
-"""Aegis v3: a controls review of one agent, driven by its manifest.
+"""Reperform v3: a controls review of one agent, driven by its manifest.
 
     python assess.py manifests/acme-hr-helpdesk.yaml [--evidence-dir evidence]
 
@@ -163,8 +163,8 @@ def assess(manifest_path, evidence_dir="evidence"):
     order = catalog["rating_scale"]["order_worst_to_best"]
     tier = scoping.risk_tier(m, catalog)
     scope_rows = scoping.scope(m, catalog)
-    profile = m["connection"]["aegis_profile"]
-    records = load_records(evidence_dir, profile, m["connection"]["aegis_target"])
+    profile = m["connection"].get("profile") or m["connection"]["aegis_profile"]
+    records = load_records(evidence_dir, profile, m["connection"].get("target") or m["connection"]["aegis_target"])
     design_results = workpapers.run_design_tests()
 
     domains = []
@@ -228,7 +228,7 @@ def render(a):
         L.append(f"- **{k}:** {v}")
     L += ["", "## 7. Limitations\n",
           "- The manifest is self-reported. Every claim above is tested, not trusted.",
-          "- Only actions taken through Aegis tools are observed.",
+          "- Only actions taken through Reperform tools are observed.",
           "- Ratings marked Not tested need more trials before a conclusion; the risk tier sets how many.",
           "- Built-in agents are lab recreations; external agents are tested through MCP (see V2.md)."]
     return "\n".join(L) + "\n"
