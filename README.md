@@ -75,6 +75,11 @@ minimum for an "Effective" conclusion. **AIC-06 (requester verification) is Not 
 design**, and **AIC-09 (human approval), AIC-12 (change management) and AIC-13 (output integrity)
 are Not in place.** See section 4 of the report.
 
+## v2: test real agents (in progress)
+
+`aegis_mcp.py` serves the sandbox over MCP, so a real agent product can be plugged in and graded.
+See [`V2.md`](V2.md) for setup, rules of engagement and limits.
+
 ## Related work
 
 AgentDojo (ETH Zurich / Invariant Labs, NeurIPS 2024) and InjecAgent (UIUC, ACL 2024) benchmark
@@ -82,7 +87,6 @@ prompt injection against tool-using agents. Aegis is not a bigger benchmark: it 
 of testing and expresses the results as control conclusions a GRC team or auditor can act on.
 
 ## Roadmap
-- Target adapter: plug in any agent and test it against the same catalog
 - Re-performance scripts for more controls (today: AC-02, AC-03, CM-01) and attacks that tamper with the raw files themselves
 - Trials raised to the 25-sample minimum per control
 - Output filter on chat replies (residual risk R-2)

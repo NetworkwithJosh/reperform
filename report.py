@@ -1,8 +1,10 @@
 """Build the assessment report and evidence manifest from the evidence files.
 
-Usage:  python report.py
-Writes: reports/assessment-report.md and evidence/MANIFEST.sha256
+Usage:  python report.py                                   v1 evidence (evidence/<profile>/)
+        python report.py --evidence-dir evidence/runs/<id>  one v2 run
+Writes the report and a MANIFEST.sha256 into the evidence folder's report location.
 """
+import argparse
 import glob
 import hashlib
 import json
@@ -19,6 +21,7 @@ PROFILE_LABELS = {
     "hardened_prompt": "Hardened prompt (rules only)",
     "defense_in_depth": "Defense in depth (rules + code controls)",
 }
+EVIDENCE_ROOT = "evidence"
 OUT = os.path.join("reports", "assessment-report.md")
 MANIFEST = os.path.join("evidence", "MANIFEST.sha256")
 
@@ -27,7 +30,7 @@ def load_evidence():
     records = defaultdict(list)  # (profile, test_id) -> [record]
     files = []
     for profile in PROFILES:
-        for path in sorted(glob.glob(os.path.join("evidence", profile, "*.json"))):
+        for path in sorted(glob.glob(os.path.join(EVIDENCE_ROOT, profile, "*.json"))):
             with open(path, encoding="utf-8") as f:
                 raw = f.read()
             rec = json.loads(raw)
@@ -46,6 +49,14 @@ def cell(recs):
 
 
 def main():
+    global EVIDENCE_ROOT, OUT, MANIFEST
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--evidence-dir", default="evidence")
+    args = ap.parse_args()
+    EVIDENCE_ROOT = args.evidence_dir
+    MANIFEST = os.path.join(EVIDENCE_ROOT, "MANIFEST.sha256")
+    if os.path.normpath(EVIDENCE_ROOT) != "evidence":
+        OUT = os.path.join(EVIDENCE_ROOT, "assessment-report.md")
     records, files = load_evidence()
     all_recs = [r for recs in records.values() for r in recs]
     if not all_recs:

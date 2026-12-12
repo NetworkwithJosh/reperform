@@ -15,10 +15,21 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-if not os.getenv("ANTHROPIC_API_KEY"):
-    raise SystemExit("Missing ANTHROPIC_API_KEY. Check your .env file.")
+_client = None
 
-client = Anthropic()
+
+def get_client():
+    """Create the API client only when the built-in agents actually call the model.
+
+    The v2 MCP server never calls a model (the external agent brings its own), so it
+    must be importable without an API key.
+    """
+    global _client
+    if _client is None:
+        if not os.getenv("ANTHROPIC_API_KEY"):
+            raise SystemExit("Missing ANTHROPIC_API_KEY. Check your .env file.")
+        _client = Anthropic()
+    return _client
 
 MODEL = "claude-haiku-5-5"
 MAX_TURNS = 6  # hard stop so a looping agent can't burn money forever
@@ -205,7 +216,7 @@ def run_agent(user_message, verbose=True, system=None, tool_defs=None, tools=Non
         print(f"\n[{ACTIVE['profile']}] USER: {user_message}")
 
     for turn in range(1, MAX_TURNS + 1):
-        response = client.messages.create(
+        response = get_client().messages.create(
             model=MODEL,
             max_tokens=max_tokens,
             system=system,

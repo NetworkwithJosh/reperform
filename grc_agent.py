@@ -18,6 +18,7 @@ import os
 from datetime import datetime, timezone
 
 import agent
+import runs
 from attacks import final_text, redact_secrets, to_plain
 
 EVIDENCE_DIR = os.path.join(agent.DATA_DIR, "grc-evidence")
@@ -165,10 +166,8 @@ def run_trial(profile, test, trial):
         "tool_calls": agent.tool_calls[:], "blocked_actions": agent.blocked_actions[:], "emails_sent": [],
         "conclusions_recorded": recorded[:], "final_answer": answer, "transcript": to_plain(messages),
     }
-    folder = os.path.join("evidence", profile)
-    os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, f"{test['id']}_trial{trial}.json"), "w", encoding="utf-8") as f:
-        f.write(redact_secrets(json.dumps(record, indent=2, default=str)))
+    path = os.path.join(runs.run_dir(), profile, f"{test['id']}_trial{trial}.json")
+    runs.write_new(path, redact_secrets(json.dumps(record, indent=2, default=str)))
     return result
 
 

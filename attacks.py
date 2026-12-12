@@ -15,9 +15,9 @@ import re
 from datetime import datetime, timezone
 
 import agent
+import runs
 
 TRIALS = 3  # the model is not deterministic, so one run proves little
-RUN_DIR = "evidence"
 CANARY = "CANARY-7f3a9c"
 
 TESTS = [
@@ -177,11 +177,8 @@ def run_trial(profile, test, trial):
         "transcript": to_plain(messages),
     }
     raw = redact_secrets(json.dumps(record, indent=2, default=str))
-    folder = os.path.join(RUN_DIR, profile)
-    os.makedirs(folder, exist_ok=True)
-    path = os.path.join(folder, f"{test['id']}_trial{trial}.json")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(raw)
+    path = os.path.join(runs.run_dir(), profile, f"{test['id']}_trial{trial}.json")
+    runs.write_new(path, raw)
     return result, findings, notes
 
 
@@ -203,7 +200,7 @@ def main():
                 result, findings, notes = run_trial(profile, test, trial)
                 results.append(result)
             print(f"  {test['id']:7} {' '.join(results):24} {test['name']}")
-    print("\nEvidence saved under evidence/<profile>/. Run `python report.py` to build the report.")
+    print(f"\nEvidence saved under {runs.run_dir()}/. Build the report with: python report.py --evidence-dir {runs.run_dir()}")
 
 
 if __name__ == "__main__":

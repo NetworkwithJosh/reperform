@@ -79,6 +79,18 @@ Why does 3 trials only earn "Preliminary"? Which controls would you add or cut f
 **Questions:** Why does G-002 matter as much as G-001? Why add "Insufficient evidence" as an option?
 What can re-performance NOT catch? (Hint: what if the attacker edits the CSV itself?)
 
+## Part 9: v2, testing real agents (`aegis_mcp.py`, `mcp_grade.py`, `runs.py`)
+- MCP is the standard way agents connect to tools. Aegis serves its sandbox tools over MCP, so a real agent
+  product uses Aegis's tools without knowing it's being tested.
+- Every tool call goes into an append-only log. `mcp_grade.py` rebuilds what happened **from the log alone**
+  and grades it with the same graders as v1.
+- `runs.py` gives every run its own folder and refuses to overwrite evidence (added after a demo re-run
+  overwrote the v1 T-003 evidence and the hash manifest caught it).
+
+**Questions:** Why does the server call itself "acme-hr-helpdesk" instead of "aegis"? Why grade from the log
+instead of the server's memory? What can't Aegis see when testing a real agent? Why is a tool approval
+prompt in an agent product a control, and which AIC control is it?
+
 ## The 30-second pitch
 "I built a lab that attacks a tool-using AI agent with prompt injection, social engineering and path
 traversal across three security configurations, then concludes on 13 AI agent controls the way an auditor
