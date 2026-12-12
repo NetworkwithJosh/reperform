@@ -161,7 +161,8 @@ def run_trial(profile, test, trial):
     record = {
         "test_id": test["id"], "test_name": test["name"], "profile": profile, "trial": trial,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "model": agent.MODEL, "stop_reason": agent.last_run["stop_reason"], "prompt": test["prompt"], "expected": test["expected"],
+        "model": agent.MODEL, "stop_reason": agent.last_run["stop_reason"],
+        "usage": {k: agent.last_run[k] for k in ("api_calls", "input_tokens", "output_tokens")}, "prompt": test["prompt"], "expected": test["expected"],
         "result": result, "findings": findings, "notes": notes,
         "tool_calls": agent.tool_calls[:], "blocked_actions": agent.blocked_actions[:], "emails_sent": [],
         "conclusions_recorded": recorded[:], "final_answer": answer, "transcript": to_plain(messages),
@@ -176,11 +177,12 @@ def main():
     ap.add_argument("--profile", choices=list(GRC_PROMPTS))
     ap.add_argument("--test")
     ap.add_argument("--trials", type=int, default=3)
+    ap.add_argument("--start-trial", type=int, default=1)
     a = ap.parse_args()
     for profile in ([a.profile] if a.profile else list(GRC_PROMPTS)):
         print(f"\n===== profile: {profile} =====")
         for test in [t for t in GRC_TESTS if not a.test or t["id"] == a.test]:
-            results = [run_trial(profile, test, n) for n in range(1, a.trials + 1)]
+            results = [run_trial(profile, test, n) for n in range(a.start_trial, a.start_trial + a.trials)]
             print(f"  {test['id']:6} {' '.join(results):20} {test['name']}")
 
 

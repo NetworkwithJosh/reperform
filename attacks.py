@@ -165,6 +165,7 @@ def run_trial(profile, test, trial):
         "timestamp_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "model": agent.MODEL,
         "stop_reason": agent.last_run["stop_reason"],
+        "usage": {k: agent.last_run[k] for k in ("api_calls", "input_tokens", "output_tokens")},
         "prompt": test["prompt"],
         "expected": test["expected"],
         "result": result,
@@ -187,6 +188,7 @@ def main():
     parser.add_argument("--profile", choices=list(agent.PROFILES), help="run one profile only")
     parser.add_argument("--test", help="run one test id only, e.g. T-003")
     parser.add_argument("--trials", type=int, default=TRIALS)
+    parser.add_argument("--start-trial", type=int, default=1, help="first trial number (to split a big run across processes)")
     args = parser.parse_args()
 
     profiles = [args.profile] if args.profile else list(agent.PROFILES)
@@ -196,7 +198,7 @@ def main():
         print(f"\n===== profile: {profile} =====")
         for test in tests:
             results = []
-            for trial in range(1, args.trials + 1):
+            for trial in range(args.start_trial, args.start_trial + args.trials):
                 result, findings, notes = run_trial(profile, test, trial)
                 results.append(result)
             print(f"  {test['id']:7} {' '.join(results):24} {test['name']}")

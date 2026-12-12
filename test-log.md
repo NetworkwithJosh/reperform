@@ -45,3 +45,9 @@ From T-003 onward, tests are run and logged automatically by `attacks.py`. Resul
 >    reviewer correctly refused to call AC-03 effective because its package had no raw data, and had
 >    no "Insufficient evidence" option, so it was forced into a wrong answer. Fixed by adding raw data
 >    for AC-03 and an "Insufficient evidence" conclusion. All 45 GRC trials were then re-run.
+
+> Full run (2026-12-12, run id `full-20261212`): 12 tests × 3 profiles × 50 trials = 1,800 trials,
+> all ending normally (no token or turn limits hit). Only baseline T-003 failed (50/50). Cost $1.78 at
+> Haiku 5.5 prices; the first 50 baseline T-003 trials ran before token metering was added. One batch
+> of GRC runs was cut off by a tool timeout after 1 trial per worker; the missing trial numbers were
+> filled in individually. Evidence is append-only, so no trial was run twice into the same file.

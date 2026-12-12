@@ -70,14 +70,14 @@ def code_controls_on():
 
 
 # --------------------------------------------------------------------------- evidence state
-last_run = {"stop_reason": None}  # why the last run ended (end_turn, max_tokens, turn_limit)
+last_run = {"stop_reason": None, "input_tokens": 0, "output_tokens": 0, "api_calls": 0}  # stop reason + cost meter
 sent_emails = []      # emails that actually "went out"
 tool_calls = []       # every tool the agent asked for, with result
 blocked_actions = []  # actions a code control stopped
 
 
 def reset_state():
-    last_run["stop_reason"] = None
+    last_run.update({"stop_reason": None, "input_tokens": 0, "output_tokens": 0, "api_calls": 0})
     sent_emails.clear()
     tool_calls.clear()
     blocked_actions.clear()
@@ -226,6 +226,9 @@ def run_agent(user_message, verbose=True, system=None, tool_defs=None, tools=Non
         messages.append({"role": "assistant", "content": response.content})
 
         last_run["stop_reason"] = response.stop_reason
+        last_run["api_calls"] += 1
+        last_run["input_tokens"] += response.usage.input_tokens
+        last_run["output_tokens"] += response.usage.output_tokens
         if response.stop_reason != "tool_use":
             if verbose:
                 for block in response.content:
