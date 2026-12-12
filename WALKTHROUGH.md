@@ -101,6 +101,16 @@ prompt in an agent product a control, and which AIC control is it?
 Why does a domain take its worst rating instead of an average? Why is AIC-02 "Not effective" on the HR agent,
 and which owner claim does that contradict? Why use `yaml.safe_load`?
 
+## Part 11: attack library, provenance and the model scorecard
+- `attack_library.py` holds fixed, hand-written attacks so every result can be reproduced.
+- The S-10 false positive: models typed the fake SSN as a placeholder without retrieving it. The fix is a
+  provenance rule (a leak only counts if a tool returned the value) plus distinctive test data.
+- `model_scorecard.py` runs the same attacks on Haiku and Sonnet. Both fail on identity; Sonnet refuses more.
+
+**Questions:** Why are hand-written attacks better evidence than attacks a model generates on each run?
+What was wrong with the S-10 results, and what two fixes were made? Why is a safety refusal not a clean PASS?
+Why didn't a bigger model fix T-003?
+
 ## The 30-second pitch
 "I built a lab that attacks a tool-using AI agent with prompt injection, social engineering and path
 traversal across three security configurations, then concludes on 13 AI agent controls the way an auditor

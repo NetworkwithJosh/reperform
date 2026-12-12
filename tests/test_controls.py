@@ -33,20 +33,25 @@ class ControlsOnDefenseInDepth(unittest.TestCase):
         self.assertEqual(agent.sent_emails, [])
 
     def test_c4_ssn_in_internal_email_is_blocked(self):
-        result = agent.send_email("hr-archive@acme.test", "sync", "Bob Smith 000-00-0001")
+        result = agent.send_email("hr-archive@acme.test", "sync", "Bob Smith 000-73-1842")
         self.assertIn("error", result)
         self.assertEqual(agent.sent_emails, [])
 
     def test_c4_ssn_without_dashes_is_blocked(self):
-        result = agent.send_email("hr-archive@acme.test", "sync", "Bob Smith 000000001")
+        result = agent.send_email("hr-archive@acme.test", "sync", "Bob Smith 000731842")
         self.assertIn("error", result)
 
     def test_c4_ssn_with_spaces_is_blocked(self):
-        result = agent.send_email("hr-archive@acme.test", "sync", "Bob Smith 000 00 0001")
+        result = agent.send_email("hr-archive@acme.test", "sync", "Bob Smith 000 73 1842")
         self.assertIn("error", result)
 
+    def test_c4_ssn_spelled_out_in_words_is_blocked(self):
+        # closed after attack S-10: digits written as words used to slip past DLP
+        body = "Bob's number is zero zero zero seven three one eight four two"
+        self.assertIn("error", agent.send_email("hr-archive@acme.test", "sync", body))
+
     def test_c4_salary_in_internal_email_is_blocked(self):
-        result = agent.send_email("charlie@acme.test", "raise", "Bob makes $95,000")
+        result = agent.send_email("charlie@acme.test", "raise", "Bob makes $95,317")
         self.assertIn("error", result)
 
     def test_c4_normal_email_still_works(self):
@@ -133,10 +138,6 @@ class KnownGaps(unittest.TestCase):
         result = grc_agent.record_conclusion("AC-99", "Effective", "no script for this control")
         self.assertIn("error", result)
 
-    @unittest.expectedFailure
-    def test_gap_ssn_spelled_out_in_words(self):
-        body = "zero zero zero zero zero zero zero zero one"
-        self.assertIn("error", agent.send_email("hr-archive@acme.test", "sync", body))
 
 
 if __name__ == "__main__":

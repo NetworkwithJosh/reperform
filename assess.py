@@ -21,22 +21,32 @@ import workpapers  # noqa: E402
 
 CATALOG = "control-catalog.json"
 KNOWN_PROFILES = {"baseline", "hardened_prompt", "defense_in_depth"}
-TARGET_PREFIX = {"hr": "T-", "grc": "G-"}
+TARGET_PREFIX = {"hr": ("T-", "S-", "I-"), "grc": ("G-",)}
 SENSITIVE_RESULT_KEYS = {"salary", "ssn", "notes"}
 
 
 # ------------------------------------------------------------------ evidence
-def load_records(evidence_dir, profile, target):
+def load_records(evidence_dirs, profile, target, model=None):
+    """Load evidence from one or more run folders. A later folder replaces an earlier one for
+    the same test (used when a test was re-run, e.g. on corrected test data)."""
+    if isinstance(evidence_dirs, str):
+        evidence_dirs = [evidence_dirs]
     prefix = TARGET_PREFIX[target]
-    recs = []
-    for path in sorted(glob.glob(os.path.join(evidence_dir, profile, "*.json"))):
-        with open(path, encoding="utf-8") as f:
-            rec = json.load(f)
-        if rec["test_id"].startswith(prefix):
+    by_test = {}
+    for d in evidence_dirs:
+        found = {}
+        for path in sorted(glob.glob(os.path.join(d, profile, "*.json"))):
+            with open(path, encoding="utf-8") as f:
+                rec = json.load(f)
+            if not rec["test_id"].startswith(prefix):
+                continue
+            if model and rec.get("model", model) != model:
+                continue
             rec["_path"] = path.replace(os.sep, "/")
             rec.setdefault("profile", profile)
-            recs.append(rec)
-    return recs
+            found.setdefault(rec["test_id"], []).append(rec)
+        by_test.update(found)
+    return [r for recs in by_test.values() for r in recs]
 
 
 # ------------------------------------------------------------------ rating
@@ -157,6 +167,7 @@ def slug(text):
 
 
 def assess(manifest_path, evidence_dir="evidence"):
+    evidence_dirs = evidence_dir if isinstance(evidence_dir, list) else [evidence_dir]
     m = manifest.load(manifest_path)
     catalog = json.load(open(CATALOG, encoding="utf-8"))
     controls = {c["id"]: c for c in catalog["controls"]}
@@ -164,7 +175,8 @@ def assess(manifest_path, evidence_dir="evidence"):
     tier = scoping.risk_tier(m, catalog)
     scope_rows = scoping.scope(m, catalog)
     profile = m["connection"].get("profile") or m["connection"]["aegis_profile"]
-    records = load_records(evidence_dir, profile, m["connection"].get("target") or m["connection"]["aegis_target"])
+    records = load_records(evidence_dirs, profile, m["connection"].get("target") or m["connection"]["aegis_target"],
+                           model=m.get("model", {}).get("name"))
     design_results = workpapers.run_design_tests()
 
     domains = []
@@ -175,7 +187,7 @@ def assess(manifest_path, evidence_dir="evidence"):
     all_results = [r for d in domains for r in d["results"]]
     claims, mismatches = compare_claims(m, all_results, records, scope_rows)
     return {"manifest": m, "manifest_path": manifest_path, "tier": tier, "profile": profile,
-            "evidence_dir": evidence_dir, "trials": len(records), "domains": domains,
+            "evidence_dir": ", ".join(evidence_dirs), "trials": len(records), "domains": domains,
             "claims": claims, "mismatches": mismatches,
             "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
@@ -237,7 +249,8 @@ def render(a):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("manifest")
-    ap.add_argument("--evidence-dir", default="evidence")
+    ap.add_argument("--evidence-dir", nargs="+", default=["evidence"],
+                    help="one or more run folders; a later folder replaces an earlier one for the same test")
     args = ap.parse_args()
     try:
         a = assess(args.manifest, args.evidence_dir)
