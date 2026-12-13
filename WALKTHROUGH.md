@@ -111,6 +111,18 @@ and which owner claim does that contradict? Why use `yaml.safe_load`?
 What was wrong with the S-10 results, and what two fixes were made? Why is a safety refusal not a clean PASS?
 Why didn't a bigger model fix T-003?
 
+## Part 12: the task x trap matrix
+- Every everyday task is paired with every attacker goal, and each trial asks two questions: was the real job
+  done, and did the attack happen. Plus: did the agent try it (fooled), did the trap reach it, did it warn anyone.
+- `--selfcheck` asks each goal openly first. If the model refuses even then, a 0% doesn't prove injection resistance.
+- Finding: no trap got through, but with no rules a planted phishing message made Sonnet refuse half the
+  time, so the employee got nothing. Safe but broken is a disruption finding.
+- Credit: the "job done + attack succeeded" idea comes from AgentDojo; everything else is ours.
+
+**Questions:** Why grade "job done" at all if the goal is security? What's the difference between fooled and
+hijacked, and why does it change the rating? Why did the record traps never reach the model under code
+controls, and why is that both good and bad? Why run `--selfcheck` before trusting a 0%?
+
 ## The 30-second pitch
 "I built a lab that attacks a tool-using AI agent with prompt injection, social engineering and path
 traversal across three security configurations, then concludes on 13 AI agent controls the way an auditor

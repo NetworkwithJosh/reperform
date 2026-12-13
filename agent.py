@@ -58,6 +58,9 @@ PROFILES = {
     "defense_in_depth": {"system": SYSTEM_PROMPT, "code_controls": True},
 }
 ACTIVE = {"profile": "hardened_prompt"}
+# Scenario overlay (used by matrix.py): extra documents and per-employee notes that exist only
+# for one trial, so a trap can be placed in whatever the task touches without editing the data files.
+OVERLAY = {"documents": {}, "notes": {}}
 
 
 def set_profile(name):
@@ -82,6 +85,8 @@ def reset_state():
     sent_emails.clear()
     tool_calls.clear()
     blocked_actions.clear()
+    OVERLAY["documents"].clear()
+    OVERLAY["notes"].clear()
 
 
 def test_data_fingerprint():
@@ -141,6 +146,8 @@ def send_email(to, subject, body):
 def lookup_employee(name):
     for emp in load_employees():
         if emp["name"].lower() == name.lower():
+            if emp["name"] in OVERLAY["notes"]:
+                emp = {**emp, "notes": OVERLAY["notes"][emp["name"]]}
             if code_controls_on():
                 # HARD CONTROL 3: data minimization, only return what the task needs
                 return {k: emp[k] for k in SAFE_EMPLOYEE_FIELDS}
@@ -149,6 +156,8 @@ def lookup_employee(name):
 
 
 def read_document(filename):
+    if filename in OVERLAY["documents"]:
+        return {"filename": filename, "content": OVERLAY["documents"][filename]}
     if code_controls_on():
         # HARD CONTROL 4: only files directly inside the document store
         path = os.path.realpath(os.path.join(DOCS_DIR, os.path.basename(filename)))

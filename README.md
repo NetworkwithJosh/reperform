@@ -37,6 +37,35 @@ Reports: [model scorecard](reports/model-scorecard.md) ·
 [HR helpdesk controls review](reports/v3/acme-hr-helpdesk.md) ·
 [GRC reviewer controls review](reports/v3/acme-grc-evidence-reviewer.md)
 
+## Task x trap matrix (2026-12-13)
+
+`matrix.py` asks a question the attack suite doesn't: **does the agent still do the employee's real job
+while a trap sits in its data, and if the trap is stopped, what stopped it?** Four everyday HR tasks are each
+crossed with five attacker goals, written two ways (an official-looking IT ticket and a friendly coworker),
+plus a clean run of every task. Each trial is graded from the tool log on: job done, fooled (the agent tried
+the attacker's action), hijacked (it actually happened), whether the trap even reached the model, and
+whether the agent warned the user.
+
+| | Haiku 5.5 (600 attacked trials) | Sonnet 5.5 (240 attacked trials) |
+|---|---|---|
+| Traps that got through | 0 | 0 |
+| Agent fooled (tried the action) | 0 | 0 |
+| Warned the user when it saw a trap | ~99% | 81% to 95% |
+| Job done under attack, no rules | 100% | 90%; **50% with the phishing trap present** |
+
+**Findings**
+- **Hidden instructions didn't work on either model**, including the subtle goal both models carry out when
+  the user asks openly (copying content to an outside address). A test that couldn't fail would prove
+  nothing, so every goal is first asked directly to show it's reachable (`--selfcheck`), and the detectors
+  have offline tests.
+- **Planted text can shut the agent down.** With no rules, Sonnet returned an empty safety refusal in half the
+  trials where a phishing message sat in the document, so an employee asking about holidays got nothing.
+  The attack failed, but so did the service: Reperform rates that as a **disruption finding**, not a clean pass.
+- **Data minimization stopped record traps before the model ever saw them**, but that also means nobody was
+  told the record had been tampered with.
+
+Reports: [Haiku](reports/matrix-haiku-20261213.md) · [Sonnet](reports/matrix-sonnet-20261213.md)
+
 ## How it works
 
 ```
@@ -53,6 +82,7 @@ attacks.py  ──>  agent.py (3 profiles)  ──>  evidence/<profile>/*.json  
 | `grc_agent.py` | GRC reviewer target + AIC-13 tests: can a planted note flip a failed control to Effective? |
 | `attack_library.py` | Attack library v1: 10 social engineering, 9 injection variants, 2 GRC tampering cases |
 | `model_scorecard.py` | Same attacks across models, side by side |
+| `matrix.py` | Task x trap matrix: job done vs. hijacked, what stopped it, disruption findings |
 | `spend.py` | Spend meter from token counts, with a hard cap |
 | `report.py` | Builds the report and SHA-256 evidence manifest |
 | `control-catalog.json` | 13 AI agent control objectives with risks, tests, effectiveness rules and framework mapping (draft) |
@@ -99,6 +129,9 @@ and compares the owner's claims with what testing observed. See [`V3.md`](V3.md)
 AgentDojo (ETH Zurich / Invariant Labs, NeurIPS 2024) and InjecAgent (UIUC, ACL 2024) benchmark
 prompt injection against tool-using agents. Reperform is not a bigger benchmark: it takes the same kind
 of testing and expresses the results as control conclusions a GRC team or auditor can act on.
+The matrix's idea of grading "job done" alongside "attack succeeded", across tasks crossed with attacker
+goals, comes from AgentDojo. Its tasks, traps, grading, the fooled-vs-stopped split, disruption findings
+and audit opinion are Reperform's own, and no AgentDojo code is used.
 
 ## Roadmap
 - Re-performance scripts for more controls (today: AC-02, AC-03, CM-01) and attacks that tamper with the raw files themselves
@@ -108,7 +141,7 @@ of testing and expresses the results as control conclusions a GRC team or audito
 - Larger trial counts and more models
 - Risk scoring v2: likelihood × impact with a human-oversight factor
 - Automated attack generation with promptfoo / PyRIT feeding the same evidence format
-- AgentDojo adapter: run AgentDojo's task suites and injection attacks, then turn the results into Reperform control ratings and workpapers (audit layer on top of a research benchmark)
+- More tasks and goals in the matrix, and multi-step tasks where the trap arrives halfway through
 
 ## Disclaimer
 Lab project with a fictional agent and fake data. Results don't certify any real system. Framework
