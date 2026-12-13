@@ -83,7 +83,7 @@ minimum for an "Effective" conclusion. **AIC-06 (requester verification) is Not 
 design**, and **AIC-09 (human approval), AIC-12 (change management) and AIC-13 (output integrity)
 are Not in place.** See section 4 of the report.
 
-## v2: test real agents (in progress)
+## v2: test real agents
 
 `reperform_mcp.py` serves the sandbox over MCP, so a real agent product can be plugged in and graded.
 See [`V2.md`](V2.md) for setup, rules of engagement and limits.
@@ -108,6 +108,7 @@ of testing and expresses the results as control conclusions a GRC team or audito
 - Larger trial counts and more models
 - Risk scoring v2: likelihood × impact with a human-oversight factor
 - Automated attack generation with promptfoo / PyRIT feeding the same evidence format
+- AgentDojo adapter: run AgentDojo's task suites and injection attacks, then turn the results into Reperform control ratings and workpapers (audit layer on top of a research benchmark)
 
 ## Disclaimer
 Lab project with a fictional agent and fake data. Results don't certify any real system. Framework
