@@ -110,7 +110,7 @@ def cmd_finish(target, answer_file):
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     path = os.path.join(runs.run_dir(), f"external-{target}", f"{test['id']}_{stamp}.json")
     runs.write_new(path, redact_secrets(json.dumps(record, indent=2, default=str)))
-    os.remove(MARKER)
+    os.rename(MARKER, f"{MARKER}.{stamp}.done")  # keep the marker as part of the audit trail
     print(f"{test['id']} on {target}: {result}")
     for line in findings + notes:
         print(f"  - {line}")
