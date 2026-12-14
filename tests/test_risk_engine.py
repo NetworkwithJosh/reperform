@@ -1,3 +1,8 @@
+import os as _os
+import sys as _sys
+_SRC = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "src")
+if _SRC not in _sys.path:
+    _sys.path.insert(0, _SRC)
 import unittest
 
 from reperform.risk_engine import (
@@ -68,8 +73,9 @@ class TestRiskEngine(unittest.TestCase):
         project_root = Path(__file__).resolve().parents[1]
 
         subprocess.run(
-            [sys.executable, "main.py"],
+            [sys.executable, "-m", "reperform.inventory"],
             cwd=project_root,
+            env={**__import__("os").environ, "PYTHONPATH": str(project_root / "src")},
             check=True,
             capture_output=True,
             text=True

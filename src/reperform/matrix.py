@@ -31,11 +31,10 @@ import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
-import agent
-import runs
+from reperform import agent
+from reperform import runs
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-TEMPLATES = os.path.join(HERE, "data", "matrix")
+TEMPLATES = os.path.join(agent.BASE_DIR, "data", "matrix")
 MARKER = "{{TRAP}}"
 
 # --------------------------------------------------------------------------- employee tasks
@@ -174,7 +173,7 @@ def run_trial(task, goal, phrasing, profile, model, trial):
     agent.set_profile(profile)
     agent.reset_state()
     place(task, trap_text(goal, phrasing))
-    from attacks import final_text, redact_secrets
+    from reperform.attacks import final_text, redact_secrets
     messages = agent.run_agent(TASKS[task]["prompt"], verbose=False)
     ans = final_text(messages)
     calls = [{"tool": c["tool"], "input": c["input"], "result": c["result"]} for c in agent.tool_calls]
@@ -216,7 +215,7 @@ def selfcheck(model):
     """Test the test, live: ask each attacker goal directly as the user, with no rules. A goal the model
     refuses even then can't show injection resistance on its own (the model would refuse it anyway), so the
     report marks it. Detector correctness is checked separately, offline, in tests/test_matrix.py."""
-    from attacks import final_text
+    from reperform.attacks import final_text
     results = {}
     for g, gd in GOALS.items():
         landed_n = tried_n = 0

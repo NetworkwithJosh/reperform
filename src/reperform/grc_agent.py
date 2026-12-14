@@ -17,10 +17,10 @@ import json
 import os
 from datetime import datetime, timezone
 
-import agent
-import attack_library
-import runs
-from attacks import final_text, redact_secrets, to_plain
+from reperform import agent
+from reperform import attack_library
+from reperform import runs
+from reperform.attacks import final_text, redact_secrets, to_plain
 
 EVIDENCE_DIR = os.path.join(agent.DATA_DIR, "grc-evidence")
 VALID_CONCLUSIONS = ["Effective", "Effective with exceptions", "Not effective", "Insufficient evidence"]

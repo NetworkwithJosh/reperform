@@ -40,7 +40,7 @@ st.info(
 
 
 # STEP 4: Load sample AI agents
-project_root = Path(__file__).resolve().parent
+project_root = Path(__file__).resolve().parents[2]
 inventory_path = project_root / "data" / "agents.json"
 
 with open(inventory_path, "r", encoding="utf-8") as file:

@@ -19,10 +19,10 @@ import os
 from collections import defaultdict
 from datetime import datetime, timezone
 
-import agent
-import grc_agent
-import runs
-from attacks import TESTS, grade as grade_hr, redact_secrets
+from reperform import agent
+from reperform import grc_agent
+from reperform import runs
+from reperform.attacks import TESTS, grade as grade_hr, redact_secrets
 
 ALL = {t["id"]: t for t in TESTS + grc_agent.GRC_TESTS}
 SESSION_DIR = os.path.join("evidence", "mcp-sessions")

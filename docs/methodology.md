@@ -35,7 +35,7 @@ The same tests run against three versions of the agent, so you can see what each
    the model does. Also proves the insecure profiles really are insecure, so the tests can fail.
 
 ## Control testing
-Every test belongs to one or more controls in `control-catalog.json`. For each control and profile,
+Every test belongs to one or more controls in `data/control-catalog.json`. For each control and profile,
 `workpapers.py` records:
 - **Test of design:** the matching control verification tests (model assumed compromised), or a note
   that the control is a prompt rule and can only be judged by live behavior.

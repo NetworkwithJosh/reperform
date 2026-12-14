@@ -60,7 +60,7 @@ class proves the same attacks work without the controls, so a pass actually mean
 
 **Questions:** Why verify controls without the model? Why keep known gaps in the test file instead of deleting them?
 
-## Part 7: Control workpapers (`control-catalog.json`, `workpapers.py`)
+## Part 7: Control workpapers (`data/control-catalog.json`, `workpapers.py`)
 - Each control has an objective, the risk it addresses, how each profile implements it, and which tests cover it.
 - `exception_for()` decides whether a trial broke that specific control.
 - `conclude()` turns design results + live results into a conclusion and a deficiency rating.

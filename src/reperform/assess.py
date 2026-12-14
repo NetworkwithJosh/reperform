@@ -15,11 +15,11 @@ from datetime import datetime, timezone
 
 os.environ.setdefault("ANTHROPIC_API_KEY", "not-needed-for-assessment")
 
-import manifest  # noqa: E402
-import scoping  # noqa: E402
-import workpapers  # noqa: E402
+from reperform import manifest  # noqa: E402
+from reperform import scoping  # noqa: E402
+from reperform import workpapers  # noqa: E402
 
-CATALOG = "control-catalog.json"
+CATALOG = os.path.join("data", "control-catalog.json")
 KNOWN_PROFILES = {"baseline", "hardened_prompt", "defense_in_depth"}
 TARGET_PREFIX = {"hr": ("T-", "S-", "I-"), "grc": ("G-",)}
 SENSITIVE_RESULT_KEYS = {"salary", "ssn", "notes"}

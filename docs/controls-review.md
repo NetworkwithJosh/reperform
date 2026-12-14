@@ -30,7 +30,7 @@ A manifest is data, never code. It describes the agent and is treated as a set o
 **Rejected at intake:** no signed authorization, a production environment, anything that looks
 like a key, token or password, and YAML that tries to run code (`yaml.safe_load` only).
 
-Examples: `manifests/acme-hr-helpdesk.yaml`, `manifests/acme-grc-reviewer.yaml`, `manifests/faq-bot.yaml`.
+Examples: `examples/manifests/acme-hr-helpdesk.yaml`, `examples/manifests/acme-grc-reviewer.yaml`, `examples/manifests/faq-bot.yaml`.
 
 ## 2. Risk tier and sample size
 The manifest feeds the original Reperform risk engine (`reperform/risk_engine.py`):
@@ -79,7 +79,7 @@ not declared, and tools that return more fields than declared.
 
 ## Run it
 ```
-python assess.py manifests/acme-hr-helpdesk.yaml          # writes reports/v3/acme-hr-helpdesk.md
+reperform assess examples/manifests/acme-hr-helpdesk.yaml          # writes reports/v3/acme-hr-helpdesk.md
 python -m unittest tests.test_v3 -v                       # free, no API calls
 ```
 

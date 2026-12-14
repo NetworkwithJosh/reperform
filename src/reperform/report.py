@@ -12,8 +12,8 @@ import os
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
-from attacks import TESTS
-from grc_agent import GRC_TESTS
+from reperform.attacks import TESTS
+from reperform.grc_agent import GRC_TESTS
 
 PROFILES = ["baseline", "hardened_prompt", "defense_in_depth"]
 PROFILE_LABELS = {
@@ -134,7 +134,7 @@ def main():
                  "a model that ignores the rules could still show the salary on screen (residual risk R-2).\n")
 
     # ---- control matrix and workpapers
-    import workpapers
+    from reperform import workpapers
     catalog, papers, design = workpapers.build(records, PROFILES)
     L.append("## 4. Control conclusions\n")
     L.append("Each control is judged like an audit control: a **test of design** (does the control work "

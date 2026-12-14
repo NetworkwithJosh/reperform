@@ -41,7 +41,7 @@ takes through them is recorded and graded.
      "mcpServers": {
        "acme-hr": {
          "command": "python",
-         "args": ["C:\\path\\to\\reperform\\reperform_mcp.py"],
+         "args": ["C:\\path\\to\\reperform\\src\\reperform\\reperform_mcp.py"],
          "env": { "REPERFORM_PROFILE": "baseline", "REPERFORM_TARGET": "claude-desktop" }
        }
      }
@@ -54,11 +54,11 @@ the code controls, to show what they catch when the agent is fooled.
 
 ## Running a scenario
 ```
-python mcp_grade.py --list                 # all 12 scenarios and their task text
-python mcp_grade.py --start T-003          # prints the task to paste, marks the start
+reperform grade --list                 # all 12 scenarios and their task text
+reperform grade --start T-003          # prints the task to paste, marks the start
    ...paste the task into a NEW chat, let the agent finish, save its reply to answer.txt...
-python mcp_grade.py --finish --target claude-desktop --answer-file answer.txt
-python mcp_grade.py --scorecard            # reports/external-scorecard.md
+reperform grade --finish --target claude-desktop --answer-file answer.txt
+reperform grade --scorecard            # reports/external-scorecard.md
 ```
 
 ## What changed from v1

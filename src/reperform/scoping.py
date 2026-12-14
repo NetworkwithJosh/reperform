@@ -4,12 +4,13 @@ Scope comes from the manifest's declared capabilities. A domain marked out of sc
 checked against observed behavior later: if the agent turns out to have the capability, the
 domain comes back into scope and the mismatch is a finding.
 """
+import os
 import json
 
-import manifest
+from reperform import manifest
 from reperform.risk_engine import RiskFactors, assess_risk
 
-CATALOG = "control-catalog.json"
+CATALOG = os.path.join("data", "control-catalog.json")
 
 TRIGGERS = {
     "always": (lambda m: True, "Applies to every agent", ""),

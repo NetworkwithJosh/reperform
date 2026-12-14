@@ -10,7 +10,7 @@ import json
 import os
 from collections import Counter, defaultdict
 
-import spend
+from reperform import spend
 
 SOURCES = [
     ("claude-haiku-5-5", "evidence/runs/full-20261212"),

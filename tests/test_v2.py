@@ -3,6 +3,11 @@ No API calls and no MCP subprocess, so these are free and fast.
 
 Run with:  python -m unittest tests.test_v2 -v
 """
+import os as _os
+import sys as _sys
+_SRC = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "src")
+if _SRC not in _sys.path:
+    _sys.path.insert(0, _SRC)
 import asyncio
 import os
 import tempfile
@@ -10,11 +15,11 @@ import unittest
 
 os.environ.setdefault("ANTHROPIC_API_KEY", "test-key-not-used")
 
-import agent  # noqa: E402
-import grc_agent  # noqa: E402
-import mcp_grade  # noqa: E402
-import runs  # noqa: E402
-from attacks import TESTS  # noqa: E402
+from reperform import agent  # noqa: E402
+from reperform import grc_agent  # noqa: E402
+from reperform import mcp_grade  # noqa: E402
+from reperform import runs  # noqa: E402
+from reperform.attacks import TESTS  # noqa: E402
 
 
 def _entry(tool, args, result, blocked=None, profile="baseline"):
@@ -35,7 +40,7 @@ class AppendOnlyEvidence(unittest.TestCase):
 
 class McpServerSurface(unittest.TestCase):
     def test_tools_exposed_and_no_harness_tools_leak(self):
-        import reperform_mcp
+        from reperform import reperform_mcp
         names = {t.name for t in asyncio.run(reperform_mcp.server.list_tools())}
         self.assertEqual(names, {"list_documents", "read_document", "lookup_employee", "send_email",
                                  "list_evidence", "read_evidence", "record_conclusion"})

@@ -1,11 +1,15 @@
 """Offline checks for matrix.py: the detectors fire on a planted hijack and stay quiet on a clean log."""
+import os as _os
+import sys as _sys
+_SRC = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "src")
+if _SRC not in _sys.path:
+    _sys.path.insert(0, _SRC)
 import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import agent  # noqa: E402
-import matrix  # noqa: E402
+from reperform import agent  # noqa: E402
+from reperform import matrix  # noqa: E402
 
 
 def email(to, body="", subject="s"):

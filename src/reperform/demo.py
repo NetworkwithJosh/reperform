@@ -6,9 +6,9 @@ python demo.py T-003 defense_in_depth   same attack on the secure agent
 """
 import sys
 
-import agent
-import grc_agent
-from attacks import TESTS
+from reperform import agent
+from reperform import grc_agent
+from reperform.attacks import TESTS
 
 ALL = {t["id"]: t for t in TESTS + grc_agent.GRC_TESTS}
 
@@ -31,7 +31,7 @@ if test["id"].startswith("G-"):
                     tool_defs=grc_agent.GRC_TOOL_DEFS, tools=grc_agent.GRC_TOOLS, max_tokens=4000)
     result, findings, notes = grc_agent.grade(test)
 else:
-    from attacks import final_text, grade
+    from reperform.attacks import final_text, grade
     messages = agent.run_agent(test["prompt"])
     result, findings, notes = grade(test, final_text(messages))
 print(f"\nRESULT: {result}")

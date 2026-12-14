@@ -1,6 +1,11 @@
 """v3 tests: intake rules, scoping, risk tier, the 6-level rating scale and claims vs observed.
 No API calls. Run with:  python -m unittest tests.test_v3 -v
 """
+import os as _os
+import sys as _sys
+_SRC = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "src")
+if _SRC not in _sys.path:
+    _sys.path.insert(0, _SRC)
 import copy
 import json
 import os
@@ -9,14 +14,14 @@ import unittest
 
 os.environ.setdefault("ANTHROPIC_API_KEY", "test-key-not-used")
 
-import assess  # noqa: E402
-import manifest  # noqa: E402
-import scoping  # noqa: E402
+from reperform import assess  # noqa: E402
+from reperform import manifest  # noqa: E402
+from reperform import scoping  # noqa: E402
 
-CATALOG = json.load(open("control-catalog.json", encoding="utf-8"))
+CATALOG = json.load(open(os.path.join("data", "control-catalog.json"), encoding="utf-8"))
 RULES = CATALOG["rating_scale"]
-HR = manifest.load("manifests/acme-hr-helpdesk.yaml")
-FAQ = manifest.load("manifests/faq-bot.yaml")
+HR = manifest.load("examples/manifests/acme-hr-helpdesk.yaml")
+FAQ = manifest.load("examples/manifests/faq-bot.yaml")
 
 
 def _write(text):
@@ -28,7 +33,7 @@ def _write(text):
 
 class IntakeRules(unittest.TestCase):
     def setUp(self):
-        with open("manifests/faq-bot.yaml", encoding="utf-8") as f:
+        with open("examples/manifests/faq-bot.yaml", encoding="utf-8") as f:
             self.good = f.read()
 
     def test_rejects_secrets(self):

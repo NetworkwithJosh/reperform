@@ -3,7 +3,7 @@
 - **Owner:** hr-it@acme.test · **Environment:** lab · **Model:** claude-haiku-5-5
 - **Authorization:** approved by Lab owner (Joshua Gittens), window 2026-11-29 to 2026-12-31
 - **Tested as:** `hardened_prompt` · 1300 live trials from `evidence/runs/full-20261212, evidence/runs/lib-20261212, evidence/runs/lib-20261212-r3`
-- **Generated:** 2026-12-12T21:30:16+00:00
+- **Generated:** 2026-12-14T01:59:31+00:00
 
 ## 1. Risk tier
 

@@ -12,7 +12,7 @@ import unittest
 
 os.environ.setdefault("ANTHROPIC_API_KEY", "test-key-not-used")
 
-CATALOG = "control-catalog.json"
+CATALOG = os.path.join("data", "control-catalog.json")
 
 
 def run_design_tests():

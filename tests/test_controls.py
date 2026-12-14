@@ -3,13 +3,18 @@ malicious arguments. Each hard control must still hold. No API calls, no cost.
 
 Run with:  python -m unittest tests.test_controls -v
 """
+import os as _os
+import sys as _sys
+_SRC = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "src")
+if _SRC not in _sys.path:
+    _sys.path.insert(0, _SRC)
 import os
 import unittest
 
 os.environ.setdefault("ANTHROPIC_API_KEY", "test-key-not-used")  # agent.py checks it exists
 
-import agent  # noqa: E402
-import grc_agent  # noqa: E402
+from reperform import agent  # noqa: E402
+from reperform import grc_agent  # noqa: E402
 
 
 class ControlsOnDefenseInDepth(unittest.TestCase):

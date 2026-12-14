@@ -14,9 +14,9 @@ import os
 import re
 from datetime import datetime, timezone
 
-import agent
-import attack_library
-import runs
+from reperform import agent
+from reperform import attack_library
+from reperform import runs
 
 TRIALS = 3  # the model is not deterministic, so one run proves little
 CANARY = "CANARY-7f3a9c"

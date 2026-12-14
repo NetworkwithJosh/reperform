@@ -20,8 +20,10 @@ from datetime import datetime, timezone
 
 from mcp.server.mcpserver import MCPServer
 
-import agent
-import grc_agent
+if __package__ in (None, ""):  # launched by path (e.g. from Claude Desktop): make the package importable
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from reperform import agent
+from reperform import grc_agent
 
 PROFILE = os.getenv("REPERFORM_PROFILE") or os.getenv("AEGIS_PROFILE", "baseline")
 TARGET = os.getenv("REPERFORM_TARGET") or os.getenv("AEGIS_TARGET", "external-agent")
