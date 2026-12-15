@@ -175,7 +175,7 @@ def gen_home():
   <li><a href="roles.html">Understand roles and knobs</a> before reading results (C-1)</li>
   <li><a href="findings.html">Read the findings</a> from 6,680 lab trials (A-2)</li>
   <li><a href="real-agent-testing.html">Plug in your own agent</a> over MCP (B-4)</li>
-  <li><a href="reperform-technical-report.pdf">Read the technical report</a> (PDF, RP-2026-01)</li>
+  <li><a href="reperform-paper.pdf">Read the paper</a> (PDF): method, code, full results and findings</li>
 </ul>
 
 <h2 id="tickmarks">Tickmarks used on this site</h2>
@@ -445,7 +445,7 @@ def main():
         nxt = PAGES[i + 1][:3] if i + 1 < len(PAGES) else None
         with open(os.path.join(OUT, f"{slug}.html"), "w", encoding="utf-8") as f:
             f.write(page(ref, title, slug, src, body, (prev, nxt), commit, built))
-    report = P("docs", "reperform-technical-report.pdf")
+    report = P("docs", "reperform-paper.pdf")
     if os.path.exists(report):
         shutil.copy(report, OUT)
     open(os.path.join(OUT, ".nojekyll"), "w").close()
