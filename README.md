@@ -79,7 +79,7 @@ reperform assess examples/manifests/acme-hr-helpdesk.yaml --evidence-dir evidenc
 
 ## Results
 
-About **7,500 trials** on Claude Haiku 5.5 and Sonnet 5.5, plus a manual test of Claude Desktop.
+**6,680 lab trials** (5,746 on Claude Haiku 5.5, 934 on Sonnet 5.5), plus a manual test of Claude Desktop.
 API cost to date: $11.58. All data is fictional.
 
 | Finding | Evidence |

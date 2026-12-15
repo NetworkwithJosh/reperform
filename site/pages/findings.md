@@ -1,6 +1,6 @@
 # Findings
 
-About 7,500 trials on Claude Haiku 5.5 and Claude Sonnet 5.5, plus a manual test of Claude Desktop over
+6,680 lab trials (5,746 on Claude Haiku 5.5, 934 on Claude Sonnet 5.5), plus a manual test of Claude Desktop over
 MCP. All data is fictional. Each finding links to the report it comes from.
 
 | | Finding | Evidence |
