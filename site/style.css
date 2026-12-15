@@ -1,0 +1,232 @@
+/* Reperform site: an auditor's binder.
+   Ledger-green paper, navy ink, red only for exceptions. Public Sans for everything readable,
+   IBM Plex Mono only where the text is literally code or an evidence identifier. */
+
+:root {
+  --paper: #eef2ec;        /* ledger paper */
+  --sheet: #fbfcf9;        /* the page in the binder */
+  --rule: #c9d6c5;         /* ledger ruling */
+  --ink: #172b4d;          /* navy ink */
+  --pencil: #5c6a63;       /* secondary text */
+  --tick: #2e7d4f;         /* agreed to evidence */
+  --red: #b3261e;          /* exception */
+  --amber: #9a5b06;        /* partial */
+  --tab-w: 18rem;
+  --measure: 46rem;
+  font-size: 17px;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--paper); color: var(--ink); }
+
+body {
+  margin: 0;
+  font-family: "Public Sans", system-ui, sans-serif;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--ink); text-decoration-color: var(--rule); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--ink); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
+
+.skip { position: absolute; left: -999px; top: 0; background: var(--ink); color: #fff; padding: .5rem 1rem; }
+.skip:focus { left: 1rem; z-index: 10; }
+
+code, pre, .ref, .wpref, .aid, .control-id {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+/* ------------------------------------------------------------------ binder layout */
+
+.binder { display: grid; grid-template-columns: var(--tab-w) minmax(0, 1fr); min-height: 100vh; }
+
+.index {
+  position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+  padding: 1.6rem 1.2rem 2rem 1.4rem;
+  border-right: 1px solid var(--rule);
+}
+
+.brand {
+  display: block; font-weight: 800; font-size: 1.35rem; letter-spacing: -.02em;
+  text-decoration: none; margin-bottom: 1.6rem;
+}
+
+.tabs, .tabs ol { list-style: none; margin: 0; padding: 0; }
+.index-toggle > summary { display: none; }
+.tab { margin-bottom: 1.1rem; display: grid; grid-template-columns: 1.9rem 1fr; column-gap: .55rem; }
+.tab-letter {
+  grid-row: span 2; display: grid; place-items: start center; padding-top: .1rem;
+  font-weight: 800; font-size: .95rem; color: var(--sheet); background: var(--ink);
+  border-radius: 0 .35rem .35rem 0; height: 1.6rem;
+}
+.tab-name { font-weight: 600; font-size: .92rem; }
+.tab ol li a {
+  display: block; padding: .12rem 0; font-size: .88rem; text-decoration: none; color: var(--pencil);
+}
+.tab ol li a:hover { color: var(--ink); }
+.tab ol li a[aria-current="page"] { color: var(--ink); font-weight: 600; }
+.tab ol li a[aria-current="page"] .ref { color: var(--ink); }
+.ref { font-size: .78rem; color: var(--pencil); margin-right: .2rem; }
+.index-foot { margin-top: 2rem; font-size: .85rem; }
+
+main {
+  background: var(--sheet);
+  padding: 2.4rem clamp(1.2rem, 5vw, 4.5rem) 3rem;
+  border-left: 1px solid var(--rule);
+}
+
+/* ------------------------------------------------------------------ workpaper header */
+
+.wp-header {
+  display: flex; gap: 2rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap;
+  max-width: calc(var(--measure) + 18rem);
+  border-bottom: 2px solid var(--ink); padding-bottom: 1.1rem; margin-bottom: 2rem;
+}
+.wp-header h1 {
+  margin: 0; font-size: clamp(1.8rem, 3.4vw, 2.6rem); line-height: 1.12; font-weight: 800;
+  letter-spacing: -.025em; max-width: 22ch;
+}
+.wp-box { border-collapse: collapse; font-size: .8rem; min-width: 15rem; }
+.wp-box th, .wp-box td { border: 1px solid var(--rule); padding: .25rem .55rem; text-align: left; vertical-align: top; }
+.wp-box th { font-weight: 600; color: var(--pencil); background: var(--paper); white-space: nowrap; }
+.wpref { font-weight: 600; font-size: 1rem; }
+
+/* ------------------------------------------------------------------ prose */
+
+.prose { max-width: var(--measure); }
+.prose h2 { font-size: 1.35rem; font-weight: 800; letter-spacing: -.01em; margin: 2.4rem 0 .6rem; }
+.prose h3 { font-size: 1.05rem; font-weight: 600; margin: 1.6rem 0 .4rem; }
+.prose p, .prose li { max-width: var(--measure); }
+.prose ul, .prose ol { padding-left: 1.2rem; }
+.prose li { margin: .25rem 0; }
+.prose blockquote { margin: 1rem 0; padding: .6rem 1rem; border-left: 3px solid var(--rule); color: var(--pencil); background: var(--paper); }
+.prose hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
+.muted { color: var(--pencil); }
+.nowrap { white-space: nowrap; }
+
+.prose code { font-size: .86em; background: var(--paper); padding: .08em .3em; border-radius: 3px; }
+.prose pre {
+  background: var(--ink); color: #e7eee6; padding: 1rem 1.1rem; border-radius: 4px;
+  overflow-x: auto; font-size: .82rem; line-height: 1.5; max-width: calc(var(--measure) + 10rem);
+}
+.prose pre code { background: none; padding: 0; color: inherit; }
+pre.evidence { max-height: 32rem; }
+
+/* tables: ruled like a ledger, numbers right where they belong */
+.prose table {
+  border-collapse: collapse; width: 100%; max-width: calc(var(--measure) + 14rem);
+  font-size: .86rem; margin: 1rem 0 1.4rem; display: block; overflow-x: auto;
+}
+.prose th, .prose td { border-bottom: 1px solid var(--rule); padding: .45rem .6rem; text-align: left; vertical-align: top; }
+.prose thead th { border-bottom: 2px solid var(--ink); font-weight: 600; white-space: nowrap; }
+.prose tbody tr:hover { background: var(--paper); }
+
+/* ------------------------------------------------------------------ tickmarks */
+
+.tick { font-weight: 600; white-space: nowrap; }
+.tick span { display: inline-block; width: 1.1em; text-align: center; font-weight: 800; }
+.tick.ok { color: var(--tick); }
+.tick.ok-soft { color: var(--tick); opacity: .8; }
+.tick.warn { color: var(--amber); }
+.tick.bad { color: var(--red); }
+.tick.none { color: var(--pencil); }
+.legend td { border: 0; padding: .3rem .8rem .3rem 0; }
+
+/* ------------------------------------------------------------------ home: the workpaper line */
+
+.lede { font-size: 1.25rem; line-height: 1.5; max-width: 36rem; margin-top: 0; }
+
+.workpaper {
+  margin: 2rem 0 .6rem; max-width: calc(var(--measure) + 6rem);
+  background: #fdfefb;
+  border: 1px solid var(--rule);
+  box-shadow: 0 1px 0 var(--rule), 0 3px 0 -1px var(--paper), 0 4px 0 -1px var(--rule);
+}
+.wp-head, .wp-foot {
+  display: flex; flex-wrap: wrap; gap: .4rem 1.6rem; padding: .5rem 1rem .5rem 8rem;
+  font-size: .8rem; color: var(--pencil); background: var(--sheet);
+}
+.wp-head { border-bottom: 2px solid var(--ink); font-weight: 600; color: var(--ink); }
+.wp-foot { border-top: 1px solid var(--rule); justify-content: space-between; align-items: center; }
+.wp-foot .tick { font-size: 1rem; }
+/* ledger ruling: one rule every 2rem, text sits on the rules; red margin line after the labels */
+.wp-body {
+  display: grid; grid-template-columns: 7.2rem 1fr; margin: 0; padding: .5rem 0 1rem;
+  background:
+    linear-gradient(to right, transparent 7.2rem, var(--red) 7.2rem, var(--red) calc(7.2rem + 1.5px), transparent calc(7.2rem + 1.5px)),
+    repeating-linear-gradient(to bottom, transparent 0, transparent calc(2rem - 1px), var(--rule) calc(2rem - 1px), var(--rule) 2rem);
+  background-position: 0 .5rem;
+}
+.wp-body dt { padding: 0 .9rem 0 .8rem; font-size: .8rem; font-weight: 600; color: var(--pencil); line-height: 2rem; }
+.wp-body dd { margin: 0; padding: 0 1rem 0 .8rem; line-height: 2rem; }
+.wp-body dd code { font-size: .8rem; background: none; padding: 0; }
+.caption { font-size: .86rem; color: var(--pencil); margin-top: .4rem; }
+ul.plain { list-style: none; padding: 0; }
+ul.plain li { padding: .35rem 0; border-bottom: 1px solid var(--rule); }
+
+/* ------------------------------------------------------------------ control catalog */
+
+.control {
+  display: grid; grid-template-columns: 5.2rem minmax(0, 1fr) 13rem; gap: 1rem;
+  border-top: 1px solid var(--rule); padding: 1rem 0; max-width: calc(var(--measure) + 14rem);
+}
+.control-id { font-weight: 600; font-size: .95rem; padding-top: .1rem; }
+.control .objective { margin: 0 0 .3rem; font-weight: 600; }
+.control .risk, .control .tests, .control .fw { margin: .15rem 0; font-size: .86rem; }
+.control .impl { margin: .2rem 0; padding-left: 0; list-style: none; font-size: .84rem; }
+.control .basis { margin: .25rem 0 0; font-size: .8rem; color: var(--pencil); }
+
+/* ------------------------------------------------------------------ attack library */
+
+.attack { border-top: 1px solid var(--rule); max-width: calc(var(--measure) + 8rem); }
+.attack summary { cursor: pointer; padding: .55rem 0; list-style: none; display: flex; gap: .8rem; }
+.attack summary::-webkit-details-marker { display: none; }
+.attack summary::before { content: "+"; font-weight: 800; color: var(--pencil); width: .8rem; }
+.attack[open] summary::before { content: "−"; }
+.aid { font-weight: 600; font-size: .9rem; min-width: 3.6rem; }
+.attack dl { display: grid; grid-template-columns: 9rem 1fr; gap: .3rem 1rem; margin: 0 0 1rem 1.6rem; font-size: .9rem; }
+.attack dt { color: var(--pencil); font-weight: 600; }
+.attack dd { margin: 0; }
+
+/* ------------------------------------------------------------------ previous / next */
+
+.pn {
+  display: flex; justify-content: space-between; gap: 1rem; margin-top: 3.5rem; padding-top: 1rem;
+  border-top: 1px solid var(--rule); max-width: var(--measure); font-size: .9rem;
+}
+.pn a { text-decoration: none; }
+.pn a:hover { text-decoration: underline; }
+.pn .next { text-align: right; }
+
+/* ------------------------------------------------------------------ small screens */
+
+@media (max-width: 860px) {
+  .binder { grid-template-columns: 1fr; }
+  .index { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--rule); padding: 1rem 1.2rem; }
+  .index { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; }
+  .brand { margin-bottom: 0; }
+  .index-toggle { order: 3; flex-basis: 100%; }
+  .index-toggle > summary {
+    display: inline-block; cursor: pointer; font-weight: 600; padding: .3rem .8rem; margin-top: .6rem;
+    border: 1px solid var(--ink); border-radius: 4px; list-style: none;
+  }
+  .index-toggle > summary::-webkit-details-marker { display: none; }
+  .index-toggle[open] > summary { margin-bottom: 1rem; }
+  .index-foot { margin: 0; }
+  .tabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .4rem 1rem; }
+  main { border-left: 0; }
+  .control { grid-template-columns: 1fr; gap: .3rem; }
+  .wp-body { background: none; }
+  .wp-head, .wp-foot { padding-left: 1rem; }
+  .wp-body { grid-template-columns: 1fr; }
+  .wp-body dt { padding-bottom: 0; }
+  .attack dl { grid-template-columns: 1fr; margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+@media print { .index, .pn, .skip { display: none; } .binder { display: block; } main { border: 0; } }
+
+/* keep identifiers in the first column on one line (T-002a, AIC-05, M-U1-G2-ticket) */
+.prose tbody td:first-child { white-space: nowrap; }
