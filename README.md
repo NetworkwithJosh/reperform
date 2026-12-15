@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/methodology.md">Methodology</a> | <a href="#results">Results</a> | <a href="docs/walkthrough.md">Walkthrough</a>
+  <a href="docs/reperform-technical-report.pdf">Technical report (PDF)</a> | <a href="docs/methodology.md">Methodology</a> | <a href="#results">Results</a> | <a href="docs/walkthrough.md">Walkthrough</a>
 </p>
 
 Reperform tests tool-using AI agents the way an auditor tests controls. It puts an agent inside a fake
@@ -110,6 +110,7 @@ docs/               methodology, walkthrough, real-agent testing, controls revie
 
 ## Documentation
 
+- [Technical report RP-2026-01 (PDF)](docs/reperform-technical-report.pdf): the method, results and findings in audit-report form; rebuilt from the evidence by `docs/report/build_report.py`
 - [Methodology](docs/methodology.md): how tests are designed, graded and kept valid
 - [Walkthrough](docs/walkthrough.md): the project explained part by part, with review questions
 - [Testing a real agent](docs/real-agent-testing.md): MCP setup, rules of engagement, limits
