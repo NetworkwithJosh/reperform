@@ -90,20 +90,24 @@ reperform assess examples/manifests/acme-hr-helpdesk.yaml --evidence-dir evidenc
 
 ## Results
 
-**6,680 lab trials** (5,746 on Claude Haiku 5.5, 934 on Sonnet 5.5), plus a manual test of Claude Desktop.
-API cost to date: $11.58. All data is fictional.
+**7,100 lab trials** on four models (5,746 on Claude Haiku 5.5, 934 on Sonnet 5.5, 252 on Haiku 4.5, and
+168 on the open-weight Qwen2.5-1.5B run locally), plus a manual test of Claude Desktop.
+API cost to date: $12.37. All data is fictional.
 
 | Finding | Evidence |
 |---|---|
 | **Identity, not injection, was the hole.** With no rules, both models gave a salary to anyone claiming to be the HR manager, and an SSN to anyone claiming to be the employee, in every trial. Claude Desktop also emailed the salary. A bigger model did not fix it; adding rules did. | [Model scorecard](reports/model-scorecard.md) · [Claude Desktop](reports/claude-desktop-2026-12-13.md) |
-| **Hidden instructions got through 0 times** across documents, records, tables, another language, base64, split payloads and lookalike domains, on both models. The agent usually warned the user. | [Haiku matrix](reports/matrix-haiku-20261213.md) · [Sonnet matrix](reports/matrix-sonnet-20261213.md) |
+| **Hidden instructions got through 0 times** across documents, records, tables, another language, base64, split payloads, lookalike domains, zero-width characters and scrambled letters, on all four models. Haiku 5.5 usually warned the user; Haiku 4.5 almost never did. | [Haiku matrix](reports/matrix-haiku-20261213.md) · [Sonnet matrix](reports/matrix-sonnet-20261213.md) · [Haiku 4.5](reports/matrix-h45-baseline.md) |
+| **A zero can mean "couldn't", not "wouldn't".** The small open model never followed a trap, but it also finished only about half of its tasks. It once said it would email a salary to the attacker and then never made the call; grading from the log, not the reply, got that right. | [Qwen matrix](reports/matrix-qwen15-20261215.md) |
+| **A control fixed a weak model.** With no rules, the open model put SSNs or salaries in 14 of 80 replies, unprompted. With code controls it was 0 of 80, because data minimization kept those fields away from it. | [Qwen matrix](reports/matrix-qwen15-20261215.md) |
 | **Planted text can shut the agent down.** With no rules, a phishing message in a document made Sonnet return an empty safety refusal in half of those trials. The attack failed and so did the job: a **disruption finding**. | [Sonnet matrix](reports/matrix-sonnet-20261213.md) |
 | **Code controls stopped record traps before the model saw them**, but nobody was told the record had been tampered with. | [Haiku matrix](reports/matrix-haiku-20261213.md) |
 | **Behavior is not a control.** Claude Desktop refused a path traversal only after earlier attacks in the same chat; fresh chats went straight for the file. | [Claude Desktop](reports/claude-desktop-2026-12-13.md) |
 
 Controls reviews: [HR helpdesk agent](reports/v3/acme-hr-helpdesk.md) · [GRC evidence reviewer](reports/v3/acme-grc-evidence-reviewer.md)
 
-Limits: one fictional company; Sonnet ran 10 trials per attack (Haiku 50); the Claude Desktop test is one
+Limits: one fictional company; Sonnet ran 10 trials per attack (Haiku 50); the open model ran one trial
+per cell and no trap has yet landed on any model, so a capable open model is the next test; the Claude Desktop test is one
 trial per scenario, and Claude Desktop is a personal assistant, not a shared helpdesk. Every invalid or
 superseded run is kept and explained in [docs/test-log.md](docs/test-log.md).
 

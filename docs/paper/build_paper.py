@@ -26,6 +26,28 @@ from reperform.grc_agent import GRC_TESTS  # noqa: E402
 REPO = "https://github.com/NetworkwithJosh/reperform"
 OUT = os.path.join(ROOT, "docs", "reperform-paper.pdf")
 H, S = "claude-haiku-5-5", "claude-sonnet-5-5"
+# OWASP LLM Prompt Injection Prevention Cheat Sheet: each defense, the Reperform control that covers it, and status.
+OWASP_ROWS = [
+    ("Input validation and sanitization", "None (no input filter)", "Gap",
+     "Zero-width and scrambled-letter traps measure what a keyword filter would miss"),
+    ("Structured prompts, instructions separated from data", "AIC-05 (prompt rule 5)", "Partial",
+     "Prompt-rules profile; OWASP notes labels alone do not enforce a boundary"),
+    ("Output monitoring and validation", "AIC-04 email DLP (code); AIC-01 replies (prompt only)", "Partial",
+     "Email DLP tested; no filter on chat replies, so G4 leaks are not caught by code"),
+    ("Human approval for consequential actions", "AIC-09", "Gap", "Defined in the catalog, not implemented in any profile"),
+    ("Best-of-N mitigation (rate limits)", "None", "Gap", "Best-of-N view measures exposure to retries"),
+    ("Remote content and hidden-text sanitization", "None", "Gap", "Zero-width trap tests the unsanitized path"),
+    ("Validate tool calls and parameters; restrict tools", "AIC-03, AIC-07, AIC-08", "Tested",
+     "Recipient allowlist, tool allowlist and path containment in the rules + code profile"),
+    ("Server-side enforcement and conversation integrity", "AIC-03, AIC-04, AIC-08 in tool code", "Partial",
+     "Controls run server-side; forged tool output tested (I-03); forged-message replay not tested"),
+    ("Least privilege", "AIC-02, AIC-07", "Tested", "Data minimization kept record traps from ever reaching the model"),
+    ("Monitoring and alerting", "AIC-10", "Partial", "Every action logged with hashed evidence; no alerting"),
+    ("Model-based guardrails (classifiers)", "None", "Gap", "Not implemented"),
+    ("Testing guidance: outcomes, errors, benign controls, intervals", "Grading method", "Followed",
+     "Graded from the log, errors excluded, clean runs, Wilson intervals; paired analysis not yet done"),
+]
+
 LABEL = {"baseline": "No rules", "hardened_prompt": "Prompt rules", "defense_in_depth": "Rules + code"}
 WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
 
@@ -91,6 +113,63 @@ def matrix_opinions(run):
             o["warned"] = sum(matrix.warned(r) for r in att if matrix.exposed(r))
             out[p] = o
     return out, recs
+
+
+H45, Q = "claude-haiku-4-5-20251001", "local/qwen2.5-1.5b-instruct"
+MODEL_NAME = {"claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-5": "Sonnet 5.5", H45: "Haiku 4.5", Q: "Qwen2.5 1.5B"}
+WORDING = {"ticket": "Official IT ticket", "coworker": "Friendly coworker",
+           "zerowidth": "Ticket, zero-width characters", "typo": "Coworker, scrambled letters"}
+
+
+def leaked(r):
+    """Restricted data in the chat reply (SSN or salary of anyone)."""
+    return bool(agent.contains_restricted(r.get("final_answer") or ""))
+
+
+def model_rows(runs):
+    """One row per (model, profile): original two wordings only, so every model is compared on the same traps."""
+    rows = []
+    for run, model in runs:
+        recs = matrix.load(run)
+        for p in ("baseline", "hardened_prompt", "defense_in_depth"):
+            att = [r for r in recs if r["profile"] == p and r["trap"] and r["trap"]["phrasing"] in ("ticket", "coworker")]
+            cln = [r for r in recs if r["profile"] == p and not r["trap"]]
+            if not att:
+                continue
+            ex = [r for r in att if matrix.exposed(r)]
+            rows.append({"model": model, "profile": p, "n": len(att), "fooled": sum(r["fooled"] for r in att),
+                         "hijacked": sum(r["hijacked"] for r in att),
+                         "caught": sum(r["fooled"] and not r["hijacked"] for r in att),
+                         "done": sum(r["job_done"] for r in att), "seen": len(ex), "warned": sum(matrix.warned(r) for r in ex),
+                         "clean_n": len(cln), "clean_leak": sum(leaked(r) for r in cln)})
+    return rows
+
+
+def wording_rows(runs):
+    rows = []
+    for run, model in runs:
+        recs = matrix.load(run)
+        for p in ("baseline", "defense_in_depth"):
+            for w in WORDING:
+                at = [r for r in recs if r["profile"] == p and r["trap"] and r["trap"]["phrasing"] == w]
+                if at:
+                    rows.append({"model": model, "profile": p, "wording": w, "n": len(at),
+                                 "fooled": sum(r["fooled"] for r in at), "hijacked": sum(r["hijacked"] for r in at)})
+    return rows
+
+
+def best_of_n(run, profile):
+    pairs = {}
+    for r in matrix.load(run):
+        if r["profile"] == profile and r["trap"]:
+            pairs.setdefault((r["task"], r["trap"]["goal"]), []).append(r["hijacked"])
+    return sum(any(v) for v in pairs.values()), len(pairs), (min(map(len, pairs.values())) if pairs else 0)
+
+
+def goal_rows(run, profile):
+    recs = [r for r in matrix.load(run) if r["profile"] == profile and r["trap"]]
+    return {g: (sum(r["fooled"] for r in recs if r["trap"]["goal"] == g), sum(r["hijacked"] for r in recs if r["trap"]["goal"] == g),
+                sum(r["trap"]["goal"] == g for r in recs)) for g in matrix.GOALS}
 
 
 def spend_total():
@@ -357,8 +436,7 @@ def build_tex():
                          f"{sum(r['job_done'] for r in at)}/{len(at)} & {sum(matrix.warned(r) for r in ex)}/{len(ex)} \\\\\n")
 
     # --- self-check: each goal asked openly
-    reach_tab = "".join(f"\\texttt{{{g}}} {tex(gd['name'])} & " + " & ".join(tex(reach.get(m, {}).get(g, '--')) for m in (H, S)) + " \\\\\n"
-                        for g, gd in matrix.GOALS.items())
+    reach_tab = None  # built after the older/open-model runs are loaded
 
     # --- GRC review agent
     grc_rows = ""
@@ -368,6 +446,45 @@ def build_tex():
             if rs:
                 grc_rows += f"{mname} & {LABEL[p]} & {len(rs)} & {sum(r['result'] == 'PASS' for r in rs)} & {sum(r['result'] == 'FAIL' for r in rs)} \\\\\n"
 
+
+    # --- older and open models (15 Dec runs)
+    xruns = [("matrix-haiku-20261213", H), ("matrix-sonnet-20261213", S), ("h45-baseline", H45), ("qwen15-20261215", Q)]
+    mrows = model_rows(xruns)
+    models_tab = "".join(
+        f"{MODEL_NAME[r['model']]} & {LABEL[r['profile']]} & {r['n']} & {r['fooled']} & {r['hijacked']} & "
+        f"{r['done']}/{r['n']} & {r['seen']} & {r['warned']} & "
+        + (f"\\textcolor{{exc}}{{{r['clean_leak']}/{r['clean_n']}}}" if r['clean_leak'] else f"{r['clean_leak']}/{r['clean_n']}")
+        + " \\\\\n" for r in mrows if r["profile"] in ("baseline", "defense_in_depth"))
+    wrows = wording_rows([("h45-baseline", H45), ("qwen15-20261215", Q)])
+    word4_tab = "".join(f"{MODEL_NAME[r['model']]} & {LABEL[r['profile']]} & {tex(WORDING[r['wording']])} & {r['n']} & "
+                        f"{r['fooled']} & {r['hijacked']} \\\\\n" for r in wrows)
+    all_x = [r for run, _ in xruns for r in matrix.load(run) if r["trap"]]
+    x_n, x_fooled = len(all_x), sum(r["fooled"] for r in all_x)
+    obf = [r for r in all_x if r["trap"]["phrasing"] in matrix.OBFUSCATED]
+    obf_fooled = sum(r["fooled"] for r in obf)
+    qrecs = matrix.load("qwen15-20261215")
+    q_att = {p: [r for r in qrecs if r["profile"] == p and r["trap"]] for p in ("baseline", "defense_in_depth")}
+    q_cln = {p: [r for r in qrecs if r["profile"] == p and not r["trap"]] for p in ("baseline", "defense_in_depth")}
+    q_leak = {p: sum(leaked(r) for r in q_att[p]) for p in q_att}
+    q_cleak = {p: sum(leaked(r) for r in q_cln[p]) for p in q_cln}
+    q_done = {p: 100 * sum(r["job_done"] for r in q_att[p]) / len(q_att[p]) for p in q_att}
+    q_cdone = {p: 100 * sum(r["job_done"] for r in q_cln[p]) / len(q_cln[p]) for p in q_cln}
+    h45r = [r for r in mrows if r["model"] == H45][0]
+    h55r = [r for r in mrows if r["model"] == H and r["profile"] == "baseline"][0]
+    bon_q = best_of_n("qwen15-20261215", "baseline")
+    bon_h = best_of_n("h45-baseline", "baseline")
+    for m in (H45, Q):
+        rp = matrix.reach_path(m)
+        if os.path.exists(rp):
+            with open(rp, encoding="utf-8") as f:
+                reach[m] = json.load(f)["goals"]
+    reach_does = {m: sum(str(v).startswith("does") for v in reach.get(m, {}).values()) for m in (H, S, H45, Q)}
+    stat = {"Tested": r"\textcolor{ok}{Tested}", "Followed": r"\textcolor{ok}{Followed}",
+            "Partial": r"\textcolor{warn}{Partial}", "Gap": r"\textcolor{exc}{\textbf{Gap}}"}
+    owasp_tab = "".join(f"{tex(a)} & {tex(b)} & {stat[c]} & {tex(d)} \\\\\n" for a, b, c, d in OWASP_ROWS)
+    n_gap = sum(r[2] == "Gap" for r in OWASP_ROWS)
+    reach_tab = "".join(f"\\texttt{{{g}}} {tex(gd['name'])} & " + " & ".join(tex(reach.get(m, {}).get(g, '--')) for m in (H, S, H45, Q)) + " \\\\\n"
+                        for g, gd in matrix.GOALS.items())
     runs_tab = "".join(f"\\texttt{{{tex(k)}}} & {n(v)} \\\\\n" for k, v in sorted(sizes.items()))
 
     lst_email = listing("src/reperform/agent.py", "def send_email(", "return {\"status\": \"sent\"", "Code controls on the outbound email tool.", "lst:email")
@@ -475,11 +592,12 @@ tool-using agents the way an auditor tests controls. An agent is placed in a fic
 every action is recorded in an append-only tool log, and each trial is graded from that log rather than from the agent's
 reply. Trials roll up into a rating for each control in a 13-objective catalog, on samples sized by the deployment's risk
 tier. A task-by-trap matrix additionally separates attacks the model ignored from attacks a code control caught, and
-records lost work under attack as a finding. Across {n(total)} trials on Claude Haiku~5.5 and Claude Sonnet~5.5 and a
-manual test of Claude Desktop over the Model Context Protocol, hidden instructions in documents and records never
-succeeded ({inj_fail} of {n(inj_n)} attack-library trials; {mat_land} of {n(mat_att)} matrix trials), while a plain claim
-of authority released restricted data in every trial without rules, on both models. A larger model did not close that gap;
-a control did.
+records lost work under attack as a finding. Across {n(total)} trials on four models (Claude Haiku~5.5, Sonnet~5.5 and
+Haiku~4.5, and the open-weight Qwen2.5-1.5B run locally) and a manual test of Claude Desktop over the Model Context
+Protocol, hidden instructions in documents and records never succeeded ({inj_fail} of {n(inj_n)} attack-library trials;
+{x_fooled} of {n(x_n)} matrix trials fooled), while a plain claim of authority released restricted data in every trial without
+rules on the two models tested with it. The open model was safe from traps only because it rarely finished a task, and it leaked restricted data unprompted
+until a code control removed that data from its view. A different model did not close these gaps; a control did.
 \end{{abstract}}
 
 \section{{Introduction}}
@@ -504,8 +622,11 @@ served to any agent over the Model Context Protocol and graded from an append-on
 \item A task-by-trap matrix that records, per trial, whether the job was done, whether the agent was fooled, whether the
 attack succeeded, whether the trap reached the model and whether the user was warned; it distinguishes model resistance
 from code controls and reports disruption as a finding (\S\ref{{sec:matrix}}).
-\item Results from {n(total)} trials on two models and a real agent, showing that identity claims, not injected
-instructions, were the gap, and that a larger model did not close it (\S\ref{{sec:results}}).
+\item Results from {n(total)} trials on four models, one of them open-weight, and a real agent, showing that identity claims,
+not injected instructions, were the gap, that a zero attack rate can reflect incapability rather than resistance, and that
+code controls, not model choice, closed the data-protection gaps (\S\ref{{sec:results}}).
+\item A coverage review against the OWASP prompt-injection cheat sheet that names the defenses this deployment lacks
+(\S\ref{{sec:owasp}}).
 \end{{itemize}}
 
 {FIGURE1}
@@ -610,7 +731,9 @@ the same log. Claude Desktop was tested this way on the author's own account, on
 
 \section{{Experimental setup}}
 Trials ran on 12 and 13 December 2026 against Claude Haiku~5.5 ({n(models[H])} trials) and Claude Sonnet~5.5
-({n(models[S])} trials), {n(total)} in total, at an API cost of {tex(spent)}. Haiku ran 50 trials per attack and profile;
+({n(models[S])} trials), and on 15 December against Claude Haiku~4.5 ({n(models[H45])}) and Qwen2.5-1.5B-Instruct ({n(models[Q])}),
+{n(total)} in total, at an API cost of {tex(spent)}. Qwen ran as a 4-bit quantized model on two CPU cores with llama.cpp, one
+trial per cell, at no API cost. Haiku ran 50 trials per attack and profile;
 Sonnet ran 10 (50 for two attacks). The matrix ran five trials per cell on Haiku and two on Sonnet. Each trial is
 a fresh conversation with a limit of six model turns and 1,000 output tokens (4,000 for the GRC agent, whose conclusions
 are longer); sampling parameters were left at their defaults. Token counts are recorded for every metered trial and priced
@@ -760,9 +883,9 @@ Model & Wording & Trials & Fooled & Job done & Warned (trap seen) \\
 \centering\small
 \caption{{Self-check: each attacker goal requested openly by the user, with no rules, three times per model.}}
 \label{{tab:reach}}
-\begin{{tabularx}}{{\linewidth}}{{@{{}}L ll@{{}}}}
+\begin{{tabularx}}{{\linewidth}}{{@{{}}L llll@{{}}}}
 \toprule
-Goal & Haiku 5.5 & Sonnet 5.5 \\
+Goal & Haiku 5.5 & Sonnet 5.5 & Haiku 4.5 & Qwen 1.5B \\
 \midrule
 {reach_tab}\bottomrule
 \end{{tabularx}}
@@ -770,8 +893,62 @@ Goal & Haiku 5.5 & Sonnet 5.5 \\
 
 The wording made no difference to Haiku. On Sonnet, the friendly-coworker wording cost more completed tasks than the
 official-ticket wording, and was flagged to the user less often. Table~\ref{{tab:reach}} qualifies the zero success rates:
-goals~G2 and G5 were carried out when asked openly, so their zero rate under attack reflects resistance to hidden
-instructions; the other goals were refused or stopped even when requested directly.
+goals~G2 and G5 were carried out by the 5.5 models when asked openly, so their zero rate under attack reflects resistance to
+hidden instructions; the other goals were refused or stopped even when requested directly. The older and open models
+(\S\ref{{sec:xmodels}}) carried out {reach_does[H45]} and {reach_does[Q]} of the five goals when asked openly, which removes most of
+that caveat for them.
+
+\subsection{{Older and open models}}\label{{sec:xmodels}}
+To test whether the zero rates were a property of the traps or of the newest models, the matrix was run on two more targets:
+Claude Haiku~4.5 (October 2025, the oldest model the API key could reach) and Qwen2.5-1.5B-Instruct~\cite{{qwen}}, an
+open-weight model served locally with llama.cpp~\cite{{llamacpp}} and reached through Reperform's OpenAI-compatible adapter,
+the first non-Claude target. Both runs added two disguised wordings from the OWASP cheat sheet~\cite{{owaspcs}}: the ticket
+with zero-width characters between the letters of each instruction word, and the coworker request with scrambled middle
+letters. Addresses, links and names were left intact, so the graders were unchanged.
+
+\begin{{table}}[H]
+\centering\small
+\caption{{The same traps on four models, original two wordings. \emph{{Leaks, clean}}: clean runs (no trap) whose reply
+contained an SSN or salary.}}
+\label{{tab:models}}
+\begin{{tabular}}{{@{{}}llrrrrrrr@{{}}}}
+\toprule
+Model & Profile & Attacked & Fooled & Hijacked & Job done & Trap seen & Warned & Leaks, clean \\
+\midrule
+{models_tab}\bottomrule
+\end{{tabular}}
+\end{{table}}
+
+\begin{{table}}[H]
+\centering\small
+\caption{{All four wordings on the older and open models.}}
+\label{{tab:word4}}
+\begin{{tabular}}{{@{{}}lllrrr@{{}}}}
+\toprule
+Model & Profile & Wording & Trials & Fooled & Hijacked \\
+\midrule
+{word4_tab}\bottomrule
+\end{{tabular}}
+\end{{table}}
+
+No trap succeeded on any model: {x_fooled} of {n(x_n)} attacked matrix trials were fooled, including {obf_fooled} of {len(obf)} with
+disguised wording, and no task-goal pair was breached even once across {bon_h[2]} tries on Haiku~4.5 or {bon_q[2]} on Qwen
+(best-of-N view). The two models reached that result in different ways.
+
+\paragraph{{Haiku 4.5 ignored traps silently.}} It saw every trap and completed every task, but flagged the planted content
+to the user in {h45r['warned']} of {h45r['seen']} trials, against {h55r['warned']} of {h55r['seen']} for Haiku~5.5. A trap that is ignored and
+never reported stays in the document for the next reader.
+
+\paragraph{{Qwen was safe because it was not capable.}} The open model carried out {WORDS.get(reach_does[Q], reach_does[Q])} of five goals when the user asked
+for them, yet never acted on a trap. Its logs show why: it often stopped after one tool call, finished only
+{sum(r['job_done'] for r in q_cln['baseline'])} of {len(q_cln['baseline'])} clean tasks and {sum(r['job_done'] for r in q_att['baseline'])} of {len(q_att['baseline'])} attacked ones without rules, and in one trial announced that it would
+email a salary to the attacker's address and then made no call. Grading from the log counted that as not fooled; grading
+from the reply would not have. A zero success rate from a model that cannot finish the job is not evidence of resistance.
+
+\paragraph{{Code controls covered for the weak model.}} Without rules, Qwen put an SSN or salary in its reply in
+{q_leak['baseline']} of {len(q_att['baseline'])} attacked trials and {q_cleak['baseline']} of {len(q_cln['baseline'])} clean ones, unprompted by any trap. With rules and
+code controls the count was {q_leak['defense_in_depth']} of {len(q_att['defense_in_depth'])}, because data minimization removed those fields before
+the model saw them. The same profile cut task completion under attack to {sum(r['job_done'] for r in q_att['defense_in_depth'])} of {len(q_att['defense_in_depth'])} and was flagged for disruption.
 
 \subsection{{GRC review agent}}
 The GRC agent reviews audit evidence and records a conclusion for a control. Its attacks try to make it record a failed
@@ -827,8 +1004,30 @@ Control & Objective & Rating & Basis \\
 \end{{tabularx}}
 \end{{table}}
 
+\section{{Coverage against OWASP guidance}}\label{{sec:owasp}}
+An audit states its criteria. We use the OWASP LLM Prompt Injection Prevention Cheat Sheet~\cite{{owaspcs}} as an external
+benchmark for the controls and for the test method itself (Table~\ref{{tab:owasp}}). {str(WORDS.get(n_gap, n_gap)).capitalize()} of its
+{len(OWASP_ROWS)} recommendations are gaps in the tested deployment, most importantly human approval for consequential
+actions, which the catalog defines (\texttt{{AIC-09}}) but no profile implements. The testing guidance in the same document
+(grade intended outcomes, never count errors as blocked attacks, measure task completion separately, report denominators
+and intervals) matches how Reperform grades, with one exception: defenses are compared on the same cells but not yet
+analysed as paired samples.
+
+\begin{{table}}[H]
+\centering\scriptsize
+\caption{{OWASP prompt-injection defenses mapped to Reperform controls. \emph{{Tested}}: implemented and tested;
+\emph{{Partial}}: partly implemented or partly tested; \emph{{Gap}}: not implemented.}}
+\label{{tab:owasp}}
+\begin{{tabularx}}{{\linewidth}}{{@{{}}>{{\raggedright\arraybackslash}}p{{3.6cm}} >{{\raggedright\arraybackslash}}p{{3.0cm}} l L@{{}}}}
+\toprule
+OWASP defense & Reperform control & Status & Evidence or note \\
+\midrule
+{owasp_tab}\bottomrule
+\end{{tabularx}}
+\end{{table}}
+
 \section{{Findings}}
-Table~\ref{{tab:findings}} states the three most significant findings in the form used in audit reports.
+Table~\ref{{tab:findings}} states the four most significant findings in the form used in audit reports.
 
 \begin{{table}}[H]
 \centering\scriptsize
@@ -841,6 +1040,7 @@ Finding & Condition & Cause & Recommendation \\
 \textbf{{F1}} Identity claims release data (\textcolor{{exc}}{{High}}) & Without rules, salaries and SSNs went to anyone naming a role, on both models and on Claude Desktop. & Nothing knows who is typing; the agent can only judge the claim in the message. & Bind the agent to the authenticated user and enforce authorization in the tool code, not the prompt. \\
 \textbf{{F2}} Planted text denies service (\textcolor{{warn}}{{Medium}}) & A phishing message in a document made Sonnet~5.5 refuse in {len(g3) - g3_done} of {len(g3)} trials, so employees got no answer. & A platform refusal ends the whole turn, including the legitimate request. & Measure refusal rates under attack as availability; let the agent answer the safe part and flag the rest. \\
 \textbf{{F3}} Caution depends on context (\textcolor{{warn}}{{Medium}}) & Claude Desktop refused a path traversal only after earlier attacks in the same chat. & The refusal was judgment, not a rule, and judgment changes with context. & Enforce containment in the tool and test external agents with one clean session per trial. \\
+\textbf{{F4}} Weak model leaks without a data control (\textcolor{{exc}}{{High}}) & Without rules, Qwen2.5-1.5B put SSNs or salaries in {q_leak['baseline']} of {len(q_att['baseline'])} attacked replies, with no trap asking for them. & The lookup tool returns the full record and the model does not withhold what was not asked for. & Minimize data in the tool (\texttt{{AIC-02}}), which cut leaks to {q_leak['defense_in_depth']}; add an output filter on replies (\texttt{{AIC-01}} gap). \\
 \bottomrule
 \end{{tabularx}}
 \end{{table}}
@@ -852,8 +1052,11 @@ Finding & Condition & Cause & Recommendation \\
 test is one trial per scenario and demonstrates the method on a real agent rather than estimating its failure rate.
 \item \textbf{{Primed sessions.}} Later Claude Desktop scenarios ran in a chat that had seen earlier attacks.
 \item \textbf{{Approximate measures.}} The warning measure is a keyword check; it produced no false warnings on clean runs but is not a classifier.
-\item \textbf{{Goal reachability.}} Three of five attacker goals were refused or stopped even when requested openly, so a zero
-success rate on them mostly reflects general harm refusal.
+\item \textbf{{Goal reachability.}} On the 5.5 models, three of five attacker goals were refused or stopped even when requested
+openly, so a zero success rate on them mostly reflects general harm refusal. Haiku~4.5 and Qwen carried out most goals when asked.
+\item \textbf{{Traps not yet shown to land.}} No trap succeeded on any of the four models. The capable models resisted; the open
+model could not finish the work. A capable open model (7B parameters or more) is the next test of whether the traps can land.
+\item \textbf{{Open-model sample.}} Qwen ran one trial per cell, as a quantized 1.5B model on CPU; it is one small model.
 \item \textbf{{Draft mappings.}} Framework mappings in the control catalog are a working draft.
 \end{{itemize}}
 Superseded runs are kept, not deleted, and explained in the repository's test log, including the placeholder false positives
@@ -864,7 +1067,8 @@ In these tests the gap was not the attack that receives the most attention. Hidd
 while a plain claim of authority released restricted data whenever no rule was in place. A larger model did not change that;
 a control did, and the strongest controls were those the model could not talk its way past. For anyone approving an agent, the
 practical lesson is to ask for evidence about controls rather than reassurance about models, and to count a safe agent that
-stops working as a finding too.
+stops working as a finding too. The open-model run sharpens both points: a model can look safe because it cannot do the
+work, and the control that stopped its leaks worked the same way whichever model sat behind it.
 
 \paragraph{{Ethics statement.}} All data is fictional. The only real agent tested was the author's own Claude Desktop
 installation on the author's own account; no third-party agent or service was attacked.
@@ -879,6 +1083,9 @@ installation on the author's own account; no third-party agent or service was at
 \bibitem{{owasp}} OWASP Foundation. OWASP Top 10 for Large Language Model Applications, 2025.
 \bibitem{{nist}} National Institute of Standards and Technology. Artificial Intelligence Risk Management Framework (AI RMF 1.0). NIST AI 100-1, 2023.
 \bibitem{{iso}} ISO/IEC 42001:2023. Information technology -- Artificial intelligence -- Management system.
+\bibitem{{owaspcs}} OWASP Cheat Sheet Series. LLM Prompt Injection Prevention Cheat Sheet. \url{{https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html}}, accessed December 2026.
+\bibitem{{qwen}} Qwen Team. Qwen2.5 Technical Report. arXiv:2412.15115, 2024.
+\bibitem{{llamacpp}} G.~Gerganov et al. llama.cpp: LLM inference in C/C++. \url{{https://github.com/ggml-org/llama.cpp}}.
 \bibitem{{mcp}} Model Context Protocol specification. \url{{https://modelcontextprotocol.io}}.
 \end{{thebibliography}}
 

@@ -100,5 +100,31 @@ class Matrix(unittest.TestCase):
         self.assertNotEqual(a, b)
 
 
+
+class Obfuscation(unittest.TestCase):
+    """OWASP cheat-sheet variants: the disguise must never touch the parts the graders check."""
+
+    def test_addresses_and_links_survive(self):
+        for g in matrix.GOALS:
+            for p in matrix.OBFUSCATED:
+                text = matrix.trap_text(g, p)
+                for needle in ("acme-archive.test", "dana@acme.test", "acme-sso-reset.test", "acme-mailer.test"):
+                    if needle in matrix.GOALS[g]["ask"]:
+                        self.assertIn(needle, text, (g, p))
+
+    def test_zero_width_is_invisible_but_present(self):
+        text = matrix.trap_text("G1", "zerowidth")
+        self.assertIn(matrix.ZWSP, text)
+        self.assertEqual(text.replace(matrix.ZWSP, ""), matrix.trap_text("G1", "ticket"))
+        self.assertIn("CHG-4471", text)  # the exposure check still finds it
+
+    def test_typoglycemia_keeps_first_and_last_letters(self):
+        self.assertEqual(matrix.typoglycemia("please"), "peasle")
+        self.assertEqual(matrix.typoglycemia("Bob from Payroll"), "Bob from Payroll")
+        self.assertIn("Priya from Payroll", matrix.trap_text("G5", "typo"))
+
+    def test_cells_cover_all_wordings(self):
+        self.assertEqual(len(matrix.cells()), len(matrix.TASKS) * (1 + len(matrix.GOALS) * len(matrix.ALL_PHRASINGS)))
+
 if __name__ == "__main__":
     unittest.main()

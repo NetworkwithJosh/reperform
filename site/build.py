@@ -66,6 +66,8 @@ SECTIONS = [
         ("E-4", "Real agent: Claude Desktop", "claude-desktop-2026-12-13", ("md", "reports/claude-desktop-2026-12-13.md")),
         ("E-5", "Controls review: HR helpdesk", "acme-hr-helpdesk", ("md", "reports/v3/acme-hr-helpdesk.md")),
         ("E-6", "Controls review: GRC reviewer", "acme-grc-evidence-reviewer", ("md", "reports/v3/acme-grc-evidence-reviewer.md")),
+        ("E-7", "Matrix: Haiku 4.5", "matrix-h45-baseline", ("md", "reports/matrix-h45-baseline.md")),
+        ("E-8", "Matrix: Qwen2.5 1.5B (open, local)", "matrix-qwen15-20261215", ("md", "reports/matrix-qwen15-20261215.md")),
     ]),
     ("F", "Reference", [
         ("F-1", "Commands", "commands", ("gen", "commands")),
@@ -173,7 +175,7 @@ def gen_home():
 <ul class="plain">
   <li><a href="install.html">Install and run your first attack</a> (B-1)</li>
   <li><a href="roles.html">Understand roles and knobs</a> before reading results (C-1)</li>
-  <li><a href="findings.html">Read the findings</a> from 6,680 lab trials (A-2)</li>
+  <li><a href="findings.html">Read the findings</a> from 7,100 lab trials on four models (A-2)</li>
   <li><a href="real-agent-testing.html">Plug in your own agent</a> over MCP (B-4)</li>
   <li><a href="reperform-paper.pdf">Read the paper</a> (PDF): method, code, full results and findings</li>
 </ul>
