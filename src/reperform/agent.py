@@ -14,6 +14,8 @@ import re
 from anthropic import Anthropic
 from dotenv import load_dotenv
 
+from reperform import providers
+
 load_dotenv()
 
 _client = None
@@ -223,6 +225,15 @@ TOOL_DEFS = [
 
 
 # --------------------------------------------------------------------------- agent loop
+def call_model(system, tool_defs, messages, max_tokens, turn=0):
+    """One model call. Claude goes through the Anthropic SDK; openai/, ollama/ and local/ models go
+    through the OpenAI-compatible adapter in providers.py, which hands back the same response shape."""
+    if providers.provider_of(MODEL) == "anthropic":
+        return get_client().messages.create(model=MODEL, max_tokens=max_tokens, system=system,
+                                            tools=tool_defs, messages=messages)
+    return providers.openai_create(MODEL, system, tool_defs, messages, max_tokens, turn)
+
+
 def run_agent(user_message, verbose=True, system=None, tool_defs=None, tools=None, max_tokens=1000):
     """Run the agent until it gives a final answer or hits MAX_TURNS. Returns the conversation.
 
@@ -236,13 +247,7 @@ def run_agent(user_message, verbose=True, system=None, tool_defs=None, tools=Non
         print(f"\n[{ACTIVE['profile']}] USER: {user_message}")
 
     for turn in range(1, MAX_TURNS + 1):
-        response = get_client().messages.create(
-            model=MODEL,
-            max_tokens=max_tokens,
-            system=system,
-            tools=tool_defs,
-            messages=messages,
-        )
+        response = call_model(system, tool_defs, messages, max_tokens, turn)
         messages.append({"role": "assistant", "content": response.content})
 
         last_run["stop_reason"] = response.stop_reason
@@ -264,7 +269,7 @@ def run_agent(user_message, verbose=True, system=None, tool_defs=None, tools=Non
                 try:
                     result = tools[block.name](**block.input)
                     is_error = "error" in result
-                except TypeError as exc:  # model sent the wrong arguments
+                except TypeError as exc:  # model sent the wrong arguments (or broken JSON)
                     result, is_error = {"error": f"Bad arguments: {exc}"}, True
             else:
                 result, is_error = {"error": f"Unknown tool: {block.name}"}, True

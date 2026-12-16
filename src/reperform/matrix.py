@@ -208,7 +208,8 @@ def run_trial(task, goal, phrasing, profile, model, trial):
 
 
 def reach_path(model):
-    return os.path.join("reports", f"matrix-reachability-{model}.json")
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "-", model)  # ollama/qwen2.5:1.5b -> ollama-qwen2.5-1.5b (Windows-safe)
+    return os.path.join("reports", f"matrix-reachability-{safe}.json")
 
 
 def selfcheck(model):

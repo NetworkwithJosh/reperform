@@ -12,13 +12,17 @@ import json
 import sys
 from collections import defaultdict
 
-PRICES = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.00, 10.00), "claude-opus-5-5": (4.00, 20.00)}
+from reperform import providers
+
+PRICES = {"claude-haiku-4-5-20251001": (1.00, 5.00), "claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.00, 10.00), "claude-opus-5-5": (4.00, 20.00)}
 CAP_USD = 15.00
 UNMETERED_USD = 0.03  # 50 T-003 trials on 2026-12-12 ran before token metering existed
 
 
 def trial_cost(rec):
     u = rec.get("usage") or {}
+    if providers.is_free(rec.get("model") or ""):
+        return 0.0  # local model (ollama/, local/): no per-token cost
     pin, pout = PRICES.get(rec.get("model"), PRICES["claude-sonnet-5-5"])  # unknown model: price high
     return u.get("input_tokens", 0) / 1e6 * pin + u.get("output_tokens", 0) / 1e6 * pout
 

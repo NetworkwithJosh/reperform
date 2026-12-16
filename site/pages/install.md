@@ -24,15 +24,32 @@ These run with no key and no network. They check every code control with a simul
 the matrix detectors, and the manifest intake rules. If anything here fails, stop and fix it before a live
 run: a broken grader produces confident, wrong evidence.
 
-## 3. Add your key
+## 3. Pick a model
 
-Create a file named `.env` in the repository root:
+Create a file named `.env` in the repository root. `.env` is git-ignored. For Claude:
 
 ```
 ANTHROPIC_API_KEY=your-key-here
+REPERFORM_MODEL=claude-haiku-5-5
 ```
 
-`.env` is git-ignored. Put a spend cap on the key in the Anthropic Console before running anything.
+Put a spend cap on the key in the Anthropic Console before running anything.
+
+To run for free on your own machine, install [Ollama](https://ollama.com), pull a small open model and
+point Reperform at it. No key, no cost:
+
+```
+ollama pull qwen2.5:1.5b
+```
+
+```
+REPERFORM_MODEL=ollama/qwen2.5:1.5b
+```
+
+OpenAI works the same way (`OPENAI_API_KEY=...`, `REPERFORM_MODEL=openai/gpt-4.1-mini`), and so does
+any other server that speaks the OpenAI chat format (`REPERFORM_BASE_URL=http://host:port/v1`,
+`REPERFORM_MODEL=local/<name>`). The tools, the traps, the graders and the evidence files are identical
+whichever model runs; only the model call changes.
 
 ## 4. Check the meter
 

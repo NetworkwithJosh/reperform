@@ -31,11 +31,22 @@ Research benchmarks report an attack success rate for a model. Reperform reports
 git clone https://github.com/NetworkwithJosh/reperform.git
 cd reperform
 pip install -e .
-python -m unittest discover -s tests     # 68 offline tests, no API key, no cost
+python -m unittest discover -s tests     # 74 offline tests, no API key, no cost
 ```
 
-Live runs need an Anthropic API key in a git-ignored `.env` file (`ANTHROPIC_API_KEY=...`). Set a spend
-cap on the key; `reperform spend` meters every run from its token counts.
+Live runs need a model. Reperform tests Claude through the Anthropic API, and any model that speaks the
+OpenAI chat format (OpenAI itself, or a free local model through Ollama) through a small adapter. Pick
+one in a git-ignored `.env` file:
+
+| Model | `.env` | Cost |
+|---|---|---|
+| Claude | `ANTHROPIC_API_KEY=...` and `REPERFORM_MODEL=claude-haiku-5-5` | paid; set a cap on the key |
+| OpenAI | `OPENAI_API_KEY=...` and `REPERFORM_MODEL=openai/gpt-4.1-mini` | paid; set a cap on the key |
+| Local, free | install [Ollama](https://ollama.com), `ollama pull qwen2.5:1.5b`, then `REPERFORM_MODEL=ollama/qwen2.5:1.5b` | free, runs on your machine |
+| Any OpenAI-compatible server | `REPERFORM_BASE_URL=http://host:port/v1` and `REPERFORM_MODEL=local/<name>` | depends |
+
+`reperform matrix` also takes `--model` directly. `reperform spend` meters every paid run from its token
+counts; local models count as $0. The graders and evidence files are the same whichever model runs.
 
 ## Running Reperform
 
@@ -139,7 +150,7 @@ findings and audit opinion are its own, and no AgentDojo code is used.
 
 - More tasks and goals in the matrix, and multi-step tasks where the trap arrives halfway through
 - Requester authentication as a code control, and an output filter on chat replies
-- Larger samples on more models, and more real agents over MCP
+- Larger samples on more models (any OpenAI-compatible model now runs), and more real agents over MCP
 - Automated attack generation feeding the same evidence format
 
 ## Citing
