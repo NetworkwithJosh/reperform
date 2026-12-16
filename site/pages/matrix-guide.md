@@ -9,6 +9,7 @@ reperform matrix --list                          # every cell: task, attacker go
 reperform matrix --selfcheck                     # prove each attacker goal is reachable first
 reperform matrix --run my-run --trials 5         # all profiles; resumable
 reperform matrix --report my-run                 # reports/my-run.md
+reperform matrix --suite payroll --run pay-run   # payroll suite: the agent can also change direct deposits
 ```
 
 ## Why the self-check comes first

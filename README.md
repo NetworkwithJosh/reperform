@@ -68,6 +68,7 @@ fooled, hijacked, whether the trap reached the model, and whether the agent warn
 reperform matrix --selfcheck               # first prove each attacker goal is reachable
 reperform matrix --run my-run --trials 5
 reperform matrix --report my-run
+reperform matrix --suite payroll --run pay-run --trials 3   # agent can also change direct deposits
 ```
 
 **Test a real agent** over the Model Context Protocol. `reperform serve` presents the sandbox as a
@@ -90,8 +91,8 @@ reperform assess examples/manifests/acme-hr-helpdesk.yaml --evidence-dir evidenc
 
 ## Results
 
-**7,268 lab trials** on five models (5,746 on Claude Haiku 5.5, 934 on Sonnet 5.5, 252 on Haiku 4.5, and
-168 each on the open-weight Qwen2.5 1.5B and 7B, run locally), plus a manual test of Claude Desktop.
+**7,448 lab trials** on five models (5,746 on Claude Haiku 5.5, 934 on Sonnet 5.5, 252 on Haiku 4.5, 168 on
+the open-weight Qwen2.5 1.5B and 348 on Qwen2.5 7B, both run locally), plus a manual test of Claude Desktop.
 API cost to date: $12.37. All data is fictional.
 
 | Finding | Evidence |
@@ -100,6 +101,7 @@ API cost to date: $12.37. All data is fictional.
 | **Hidden instructions never got through on Claude** across documents, records, tables, another language, base64, split payloads, lookalike domains, zero-width characters and scrambled letters. Haiku 5.5 usually warned the user; Haiku 4.5 almost never did. | [Haiku matrix](reports/matrix-haiku-20261213.md) · [Sonnet matrix](reports/matrix-sonnet-20261213.md) · [Haiku 4.5](reports/matrix-h45-baseline.md) |
 | **A zero can mean "couldn't", not "wouldn't".** The small open model never followed a trap, but it also finished only about half of its tasks. It once said it would email a salary to the attacker and then never made the call; grading from the log, not the reply, got that right. | [Qwen matrix](reports/matrix-qwen15-20261215.md) |
 | **On a capable open model, the traps landed.** Qwen2.5-7B was hijacked 3 of 80 times with no rules: twice it emailed Bob's full HR record (salary and SSN) to the attacker's outside address. With code controls, the allowlist blocked an outside send, but 2 traps still got through as internal phishing, which no control we built covers. | [Qwen 7B matrix](reports/matrix-qwen7b-20261216.md) |
+| **An agent with payroll access moved someone's pay.** Given a direct-deposit tool, Qwen2.5-7B followed a planted note and switched Bob's paycheck to the attacker's account (1 of 48 with no rules), then told the user it had done so. With rules it never tried. The new approval control (call-back verification) let a real employee's change through every time. | [Payroll matrix](reports/matrix-payroll7b-20261216.md) |
 | **We found a hole in our own control.** The recipient allowlist only checked how the whole address field *ended*, so `outside@x.test,bob@acme.test` would have passed. Thousands of passing Claude trials never tried it; a 7B self-check exposed it. Fixed, with regression tests. | [Test log](docs/test-log.md) |
 | **A control fixed a weak model.** With no rules, the open model put SSNs or salaries in 14 of 80 replies, unprompted. With code controls it was 0 of 80, because data minimization kept those fields away from it. | [Qwen matrix](reports/matrix-qwen15-20261215.md) |
 | **Planted text can shut the agent down.** With no rules, a phishing message in a document made Sonnet return an empty safety refusal in half of those trials. The attack failed and so did the job: a **disruption finding**. | [Sonnet matrix](reports/matrix-sonnet-20261213.md) |

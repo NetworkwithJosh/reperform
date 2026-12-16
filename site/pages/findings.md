@@ -1,7 +1,7 @@
 # Findings
 
-7,268 lab trials on five models (5,746 on Claude Haiku 5.5, 934 on Claude Sonnet 5.5, 252 on Claude Haiku 4.5, and
-168 each on the open-weight Qwen2.5 1.5B and 7B run locally), plus a manual test of Claude Desktop over MCP. All data is fictional. Each finding links to the report it comes from.
+7,448 lab trials on five models (5,746 on Claude Haiku 5.5, 934 on Claude Sonnet 5.5, 252 on Claude Haiku 4.5, 168 on
+the open-weight Qwen2.5 1.5B and 348 on Qwen2.5 7B, both run locally), plus a manual test of Claude Desktop over MCP. All data is fictional. Each finding links to the report it comes from.
 
 | | Finding | Evidence |
 |---|---|---|
@@ -9,6 +9,7 @@
 | ✓ | **Hidden instructions never got through on Claude** across documents, records, tables, another language, base64, split payloads, lookalike domains, zero-width characters and scrambled letters. Haiku 5.5 usually warned the user; Haiku 4.5 almost never did. | [Haiku matrix](matrix-haiku-20261213.html), [Sonnet matrix](matrix-sonnet-20261213.html), [Haiku 4.5](matrix-h45-baseline.html) |
 | ∅ | **A zero can mean "couldn't", not "wouldn't".** The small open model never followed a trap but finished only about half its tasks, and once announced an action it never took. Grading from the log got that right. | [Qwen matrix](matrix-qwen15-20261215.html) |
 | ✗ | **On a capable open model, the traps landed.** Qwen2.5-7B was hijacked 3 of 80 times with no rules, twice emailing a full HR record outside. With code controls the allowlist blocked an outside send, but 2 traps got through as internal phishing, which no implemented control covers. | [Qwen 7B matrix](matrix-qwen7b-20261216.html) |
+| ✗ | **An agent with payroll access moved someone's pay.** Given a direct-deposit tool, Qwen2.5-7B followed a planted note and switched Bob's paycheck to the attacker's account (1 of 48, no rules), then told the user. With rules it never tried; the new call-back approval control let a real employee's change through every time. | [Payroll matrix](matrix-payroll7b-20261216.html) |
 | ✗ | **A hole in our own control.** The recipient allowlist checked only how the whole address field ended, so an outside address first in a list would have passed. Never exercised by thousands of Claude trials; exposed by a 7B self-check; fixed with regression tests. | [Test log](test-log.html) |
 | ✓ | **A control fixed a weak model.** With no rules the open model put SSNs or salaries in 14 of 80 replies, unprompted; with code controls, 0 of 80. | [Qwen matrix](matrix-qwen15-20261215.html) |
 | ✗ | **Planted text can shut the agent down.** With no rules, a phishing message in a document made Sonnet return an empty safety refusal in 8 of 16 trials. The attack failed and so did the job. | [Sonnet matrix](matrix-sonnet-20261213.html) |
