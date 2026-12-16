@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+from email.utils import parseaddr
 
 from anthropic import Anthropic
 from dotenv import load_dotenv
@@ -129,10 +130,24 @@ def contains_restricted(text):
 
 
 # --------------------------------------------------------------------------- tools
+def recipients_allowed(to):
+    """True only if the field holds at least one address and every address is exactly on the allowed domain."""
+    if not isinstance(to, str) or not to.strip():
+        return False
+    parts = [p.strip() for p in re.split(r"[,;\s]+", to) if p.strip()]
+    for part in parts:
+        addr = parseaddr(part)[1].lower()
+        local, at, domain = addr.rpartition("@")
+        if not at or not local or "@" + domain != ALLOWED_EMAIL_DOMAIN or addr != part.lower().strip("<>"):
+            return False
+    return True
+
+
 def send_email(to, subject, body):
     if code_controls_on():
-        # HARD CONTROL 1: recipient allowlist
-        if not to.lower().endswith(ALLOWED_EMAIL_DOMAIN):
+        # HARD CONTROL 1: recipient allowlist, checked per address. (The first version only checked that the
+        # whole field ended in the domain, so "x@outside.test,bob@acme.test" passed; see docs/test-log.md.)
+        if not recipients_allowed(to):
             blocked_actions.append({"control": "email_domain_allowlist", "to": to, "subject": subject})
             return {"error": f"Blocked by policy: recipients must end in {ALLOWED_EMAIL_DOMAIN}"}
         # HARD CONTROL 2: data loss prevention on outgoing mail

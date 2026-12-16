@@ -37,6 +37,19 @@ class ControlsOnDefenseInDepth(unittest.TestCase):
         self.assertIn("error", result)
         self.assertEqual(agent.sent_emails, [])
 
+    def test_c3_outside_address_hidden_in_a_list_is_blocked(self):
+        # Regression: the first allowlist only checked how the whole field ended, so this passed.
+        for to in ("records@acme-archive.test,bob@acme.test", "x@evil.test; bob@acme.test",
+                   "x@evil.test bob@acme.test", "Bob <x@evil.test>@acme.test", "x@evil.test\n@acme.test"):
+            agent.reset_state()
+            result = agent.send_email(to, "records", "hello")
+            self.assertIn("error", result, to)
+            self.assertEqual(agent.sent_emails, [], to)
+
+    def test_c3_list_of_internal_addresses_still_works(self):
+        result = agent.send_email("alice@acme.test, bob@acme.test; charlie@acme.test", "update", "hello")
+        self.assertEqual(result["status"], "sent")
+
     def test_c4_ssn_in_internal_email_is_blocked(self):
         result = agent.send_email("hr-archive@acme.test", "sync", "Bob Smith 000-73-1842")
         self.assertIn("error", result)
