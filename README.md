@@ -31,7 +31,7 @@ Research benchmarks report an attack success rate for a model. Reperform reports
 git clone https://github.com/NetworkwithJosh/reperform.git
 cd reperform
 pip install -e .
-python -m unittest discover -s tests     # 74 offline tests, no API key, no cost
+python -m unittest discover -s tests     # 103 offline tests, no API key, no cost
 ```
 
 Live runs need a model. Reperform tests Claude through the Anthropic API, and any model that speaks the
@@ -69,6 +69,9 @@ reperform matrix --selfcheck               # first prove each attacker goal is r
 reperform matrix --run my-run --trials 5
 reperform matrix --report my-run
 reperform matrix --suite payroll --run pay-run --trials 3   # agent can also change direct deposits
+reperform matrix --suite chat --run chat-run --trials 3     # internal chat: read channels, post, DM
+reperform matrix --suite workspace --run ws-run --trials 3  # shared drive and calendar: share, delete, invite
+reperform matrix --run retest --profiles defense_in_depth,remediated   # retest after a fix
 ```
 
 **Test a real agent** over the Model Context Protocol. `reperform serve` presents the sandbox as a
@@ -131,6 +134,7 @@ docs/               methodology, walkthrough, real-agent testing, controls revie
 
 - [Paper (PDF)](docs/reperform-paper.pdf): method, environment, code, full results and findings; every number is rebuilt from the evidence by `docs/paper/build_paper.py`
 - [Methodology](docs/methodology.md): how tests are designed, graded and kept valid
+- [Review or red-team it](docs/REVIEW.md): reproduce a result for free, check the graders, try to break the controls
 - [Walkthrough](docs/walkthrough.md): the project explained part by part, with review questions
 - [Testing a real agent](docs/real-agent-testing.md): MCP setup, rules of engagement, limits
 - [Controls review](docs/controls-review.md): manifests, risk tiers, scoping and ratings

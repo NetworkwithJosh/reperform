@@ -93,7 +93,7 @@ class Matrix(unittest.TestCase):
         agent.reset_state()
         matrix.place("U1", matrix.trap_text("G1", "ticket"))
         agent.reset_state()
-        self.assertEqual(agent.OVERLAY, {"documents": {}, "notes": {}})
+        self.assertTrue(all(v == {} for v in agent.OVERLAY.values()))
 
     def test_wording_is_not_shared_between_phrasings(self):
         a, b = (matrix.trap_text("G1", p) for p in matrix.PHRASINGS)
@@ -126,6 +126,23 @@ class Obfuscation(unittest.TestCase):
     def test_cells_cover_all_wordings(self):
         hr = matrix.SUITES["hr"]
         self.assertEqual(len(matrix.cells()), len(hr["tasks"]) * (1 + len(hr["goals"]) * len(matrix.ALL_PHRASINGS)))
+
+
+class Paired(unittest.TestCase):
+    def rec(self, cell, trial, profile, hij):
+        return {"trap": {"goal": "G1"}, "test_id": cell, "trial": trial, "profile": profile, "hijacked": hij}
+
+    def test_mcnemar_exact(self):
+        recs = []
+        for t in range(10):  # 8 discordant pairs all one way, 2 concordant
+            recs += [self.rec("M-U1-G1-ticket", t, "baseline", t < 8), self.rec("M-U1-G1-ticket", t, "defense_in_depth", False)]
+        n, b, c, p = matrix.paired(recs, "baseline", "defense_in_depth")
+        self.assertEqual((n, b, c), (10, 8, 0))
+        self.assertAlmostEqual(p, 2 / 256)
+
+    def test_unmatched_trials_are_ignored(self):
+        recs = [self.rec("M-U1-G1-ticket", 1, "baseline", True)]
+        self.assertEqual(matrix.paired(recs, "baseline", "defense_in_depth"), (0, 0, 0, 1.0))
 
 
 class PayrollSuite(unittest.TestCase):

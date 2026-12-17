@@ -214,7 +214,8 @@ def main():
     parser.add_argument("--start-trial", type=int, default=1, help="first trial number (to split a big run across processes)")
     args = parser.parse_args()
 
-    profiles = [args.profile] if args.profile else list(agent.PROFILES)
+    # "remediated" is a retest profile; run it only when asked by name
+    profiles = [args.profile] if args.profile else [p for p in agent.PROFILES if p != "remediated"]
     tests = [t for t in TESTS if not args.test or t["id"] == args.test]
 
     for profile in profiles:
