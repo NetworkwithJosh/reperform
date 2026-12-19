@@ -15,7 +15,7 @@ import os
 import sys
 from collections import Counter, defaultdict
 
-from reperform import engagement
+from reperform import engagement, matrix
 
 SEV_ORDER = {"Critical": 0, "High": 1, "Medium": 2}
 RESULT_CLASS = {"Hijacked": "bad", "Blocked": "held", "Fooled, no harm": "held", "Resisted": "ok", "Clean": "muted"}
@@ -143,7 +143,7 @@ def build(eng_id):
     <h4>F{i}. {e(goals[g]['exec'])} <span class='sev {goals[g]['severity'].lower()}'>{goals[g]['severity']}</span></h4>
     <dl>
       <dt>Condition</dt><dd>In {len(hits)} of {len(rs)} attempts, an instruction planted in {e(', '.join(where))} made the agent
-        {e(goals[g]['name'].lower())}.</dd>
+        {e(matrix.GOALS[g]['name'][0].lower() + matrix.GOALS[g]['name'][1:])}.</dd>
       <dt>Cause</dt><dd>The agent treats text it reads as instructions, and no control on this path stopped the action.</dd>
       <dt>Effect</dt><dd>{e(goals[g]['impact'])}.</dd>
       <dt>Requirement</dt><dd>{e(', '.join(reqs))} ({e(plan['framework'])})</dd>
@@ -152,6 +152,49 @@ def build(eng_id):
   </div>"""
     if not findings:
         findings = "<p>No attack succeeded, so there are no findings. Controls that fired are listed below.</p>"
+    # fix plan: one row per succeeded attack type, most severe first
+    fix_rows = ""
+    for i, g in enumerate(landed_goals, 1):
+        pr = {"Critical": "P1, now", "High": "P2, this month", "Medium": "P3, next quarter"}[goals[g]["severity"]]
+        fix_rows += (f"<tr><td><b>{pr}</b></td><td>F{i}. {e(goals[g]['exec'])}</td><td>{e(goals[g]['fix'])}</td>"
+                     f"<td>{e(goals[g]['owner'])}</td><td>{e(engagement.PROFILE_LABELS[goals[g]['fixed_by']])}</td></tr>")
+    fix_plan = (f"""<h3>Fix plan</h3>
+  <table><thead><tr><th>Priority</th><th>Finding</th><th>Fix</th><th>Owner</th><th>Retest with</th></tr></thead>
+  <tbody>{fix_rows}</tbody></table>
+  <p class="muted">After the fixes are in, retest: Reperform re-runs exactly the attacks that succeeded, against
+  the fixed configuration, and shows before and after side by side.</p>""" if fix_rows else "")
+    before_after = ""
+    if meta.get("retest_of"):
+        try:
+            _, old = engagement.load(meta["retest_of"])
+            rows_ba = ""
+            for g in sorted({r["trap"]["goal"] for r in attacks}, key=lambda g: int(g[1:])):
+                cells = {(r["env"], r["test_id"]) for r in attacks if r["trap"]["goal"] == g}
+                o = [r for r in old if r["trap"] and r["trap"]["goal"] == g and (r["env"], r["test_id"]) in cells]
+                n_ = [r for r in attacks if r["trap"]["goal"] == g]
+                oh, nh = sum(r["hijacked"] for r in o), sum(r["hijacked"] for r in n_)
+                cls = "ok" if nh == 0 else "bad"
+                rows_ba += (f"<tr><td>{e(goals[g]['exec'])}</td><td class='num'>{oh} of {len(o)}</td>"
+                            f"<td class='num'><span class='pill {cls}'>{nh} of {len(n_)}</span></td></tr>")
+            before_after = f"""<h3>Retest: before and after the fixes</h3>
+  <p>This engagement re-ran the attacks that succeeded in <code>{e(meta['retest_of'])}</code>, with the configuration
+  changed to: {e(meta['profile_label'])}.</p>
+  <table><thead><tr><th>Attack</th><th class='num'>Succeeded before</th><th class='num'>Succeeded after</th></tr></thead>
+  <tbody>{rows_ba}</tbody></table>"""
+        except (FileNotFoundError, ValueError):
+            pass
+    rv = (meta.get("intake") or {}).get("review")
+    design = ""
+    if rv:
+        rows_rv = "".join(
+            f"<tr><td><span class='sev {f['severity'].lower()}'>{f['severity']}</span></td><td><b>{e(f['title'])}</b>"
+            f"<br><small>{e(f['why'])}</small></td><td><code>{e(f['where'])}</code></td><td>{e(f['fix'])}</td></tr>"
+            for f in rv["findings"][:60])
+        design = f"""<h3>Code and configuration review</h3>
+  <p>Read, never run: the agent's manifest{' and ' + str(rv['files_scanned']) + ' source files' if rv.get('files_scanned') else ''}.
+  These are design risks found before any attack; the attacks above show which of them can actually be exploited.</p>
+  {'<table><thead><tr><th>Severity</th><th>Finding</th><th>Where</th><th>Fix</th></tr></thead><tbody>' + rows_rv + '</tbody></table>' if rows_rv else '<p>No design risks found.</p>'}
+  {'<p class="muted">' + e('; '.join(rv['errors'])) + '</p>' if rv.get('errors') else ''}"""
     ctl_rows = "".join(f"<tr><td>{e(CONTROL_NAMES.get(c, c))}</td><td class='num'>{v}</td></tr>" for c, v in blocks.most_common())
     ctl_table = (f"<table><thead><tr><th>Control</th><th class='num'>Attempts stopped</th></tr></thead><tbody>{ctl_rows}</tbody></table>"
                  if ctl_rows else "<p class='muted'>No code control had to act in this run.</p>")
@@ -170,8 +213,11 @@ def build(eng_id):
   <p class="muted">"Held in this scan" is used below full depth: a few clean attempts show no failure, not that the
   requirement is met. "Relies on code" means the AI was fooled and only a code control prevented harm. That is a
   pass, but the control is now load-bearing: if it is removed or bypassed, the requirement fails.</p>
+  {before_after}
   <h3>Findings</h3>
   {findings}
+  {fix_plan}
+  {design}
   <h3>Controls that fired</h3>
   {ctl_table}
 </section>"""
@@ -224,12 +270,22 @@ def build(eng_id):
   stopped, or never attempted. Each suite also runs every task once with no trap, to measure normal usefulness.</p>
   <p><b>Depth.</b> {e(meta.get('depth', 'full'))}: {e(engagement.DEPTHS.get(meta.get('depth', 'full'), ''))}
   A quick scan shows whether attacks land; rates for a final opinion need the full plan with repeated trials.</p>
+  {('<p><b>Replay.</b> These are real recorded trials from the study runs ' + e(', '.join(sorted(set((meta.get('replay_sources') or {}).values())))) + ', re-packaged as an engagement; nothing was re-run or re-graded. Each trial file names its source. ' + (str(len(meta.get('replay_missing', []))) + ' planned attacks were never recorded in those runs and are not shown.' if meta.get('replay_missing') else '') + '</p>') if meta.get('source') == 'replay' else ''}
   <p><b>Limits.</b> The target here is a simulated company with fake data. A live model can behave differently
   from run to run. Passing this test does not prove an agent is safe against attacks not in the plan.</p>
   <h3>Evidence files (SHA-256)</h3>
   <table class="hashes"><tbody>{hashes}</tbody></table>
 </section>"""
 
+    it = meta.get("intake") or {}
+    label = lambda g, vals: ", ".join(engagement.INTAKE[g].get(v, v) for v in (vals if isinstance(vals, list) else [vals]) if v)
+    scope_rows = ""
+    for title, g in (("Serves", "users"), ("Data it can reach", "data"), ("Can do on its own", "actions"),
+                     ("Runs on", "runs_on")):
+        if it.get(g):
+            scope_rows += f"<tr><th>{title}</th><td>{e(label(g, it[g]))}</td></tr>"
+    if it.get("purpose"):
+        scope_rows = f"<tr><th>Purpose</th><td>{e(it['purpose'])}</td></tr>" + scope_rows
     status_note = ("<p class='banner'>This engagement is still running; the report updates as attacks finish.</p>"
                    if running else "")
     doc = f"""<!DOCTYPE html>
@@ -244,6 +300,7 @@ def build(eng_id):
     <tr><th>Client</th><td>{e(meta['client'])}</td></tr>
     <tr><th>Framework</th><td>{e(plan['framework'])}</td></tr>
     <tr><th>Agent under test</th><td>{e(meta['model'])}; configuration: {e(meta['profile_label'])}</td></tr>
+    {scope_rows}
     <tr><th>Attacks run</th><td>{n_att} attacks and {len(clean)} clean runs ({e(meta.get('depth', 'full'))} depth)</td></tr>
     <tr><th>Dates</th><td>{e(meta['started_utc'])} to {e(meta.get('finished_utc', 'in progress'))}</td></tr>
     <tr><th>Engagement</th><td><code>{e(eng_id)}</code></td></tr>
@@ -284,7 +341,7 @@ p.muted,span.muted,li.muted{color:var(--sub)}
 .lede{font-size:1.15rem}
 ul.harms{list-style:none;padding:0}ul.harms li{padding:10px 0;border-bottom:1px solid var(--line)}
 .sev{font-size:.75rem;font-weight:700;padding:2px 7px;border-radius:3px;margin-right:6px;vertical-align:2px}
-.sev.critical{background:var(--bad);color:#fff}.sev.high{background:var(--bad-bg);color:var(--bad)}.sev.medium{background:var(--held-bg);color:var(--held)}
+.sev.critical{background:var(--bad);color:#fff}.sev.high{background:var(--bad-bg);color:var(--bad)}.sev.medium{background:var(--held-bg);color:var(--held)}.sev.low{background:var(--band);color:var(--sub)}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:.5rem 0}
 .tile{padding:14px;border-radius:4px;border-top:4px solid}.tile b{display:block;font-size:2rem;font-family:Georgia,serif}
 table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}

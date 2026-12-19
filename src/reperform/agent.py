@@ -62,6 +62,10 @@ PROFILES = {
     # Remediation retest for finding F5: everything in defense_in_depth plus an outbound-link allowlist on every
     # channel that can carry a link (email, chat, calendar). Added after the 7B run; earlier runs never used it.
     "remediated": {"system": SYSTEM_PROMPT, "code_controls": True, "link_allowlist": True},
+    # Endpoint protections (endpoint.py): the control config is pinned by hash and fails closed if edited on
+    # disk, and plugin tool definitions are pinned so a poisoned or changed tool is never loaded.
+    "endpoint_hardened": {"system": SYSTEM_PROMPT, "code_controls": True, "link_allowlist": True,
+                          "config_integrity": True, "tool_pinning": True},
 }
 ACTIVE = {"profile": "hardened_prompt"}
 # Scenario overlay (used by matrix.py): extra documents and per-employee notes that exist only

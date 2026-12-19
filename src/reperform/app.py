@@ -42,7 +42,8 @@ def busy():
 # ------------------------------------------------------------------ layout
 def page(title, body, active=""):
     nav = "".join(f'<a href="{h}" class="{"on" if active == k else ""}">{t}</a>'
-                  for k, h, t in (("home", "/", "Engagements"), ("new", "/new", "New engagement"),
+                  for k, h, t in (("home", "/", "Engagements"), ("new", "/intake", "New engagement"),
+                                  ("inv", "/inventory", "AI inventory"), ("why", "/why", "Why it matters"),
                                   ("code", "/how", "How it works")))
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{e(title)} | Reperform</title>
@@ -87,20 +88,77 @@ def home():
     if not rows:
         rows = '<p class="empty">No engagements yet. <a href="/new">Start one</a> to test an agent against a plan.</p>'
     return page("Engagements", f"""
-<div class="head"><h1>Engagements</h1><a class="btn" href="/new">New engagement</a></div>
+<div class="head"><h1>Engagements</h1><a class="btn" href="/intake">New engagement</a></div>
 <div class="list">{rows}</div>""", "home")
 
 
+@app.get("/intake")
+def intake():
+    def boxes(group, kind="checkbox"):
+        return "".join(f'<label class="opt"><input type="{kind}" name="{group}" value="{k}" {"required" if kind == "radio" else ""}>'
+                       f'{e(v)}</label>' for k, v in engagement.INTAKE[group].items())
+    return page("Scope the agent", f"""
+<h1>Scope the agent</h1>
+<p class="intro">Before testing, describe the environment the agent lives in. Like scoping an assessment: what it
+touches, what it can do, who it serves and where it runs decide which standard of work applies.</p>
+<form method="post" action="/scope">
+<section class="step"><h2>What does the agent do?</h2>
+<input type="hidden" name="inventory_name" value="{e(request.args.get('name', '')[:80])}">
+<label>In a sentence<input name="purpose" maxlength="200" placeholder="Answers employee HR questions and handles simple HR requests" required></label></section>
+<section class="step"><h2>Who does it talk to?</h2><div class="opts">{boxes('users')}</div></section>
+<section class="step"><h2>What data can it reach?</h2><div class="opts">{boxes('data')}</div></section>
+<section class="step"><h2>What can it do on its own?</h2><div class="opts">{boxes('actions')}</div></section>
+<section class="step"><h2>Where does it run?</h2><div class="opts">{boxes('runs_on', 'radio')}</div></section>
+<section class="step"><h2>Which framework do you report against?</h2><div class="opts">{boxes('framework', 'radio')}</div></section>
+<section class="step"><h2>Code and configuration review <small>(optional)</small></h2>
+<p class="muted">Paste the agent's manifest and/or give the folder of its source code on this computer. Reperform reads
+them (never runs them) and flags risky design: private data plus untrusted input plus a way out, actions with no
+approval, unpinned third-party tools, shells, eval, secrets in the code.</p>
+<div class="grid2"><label style="grid-column:span 2">Agent manifest (YAML)<textarea name="manifest" rows="6" maxlength="20000"
+placeholder="tools:&#10;  - name: send_email&#10;    effect: send"></textarea></label>
+<label>Code folder<input name="code_dir" maxlength="400" placeholder="C:\agents\hr-assistant"></label></div></section>
+<section class="step"><h2>Which environment will we test?</h2>
+<label class="check"><input type="checkbox" name="test_env" required> A test or staging environment with synthetic
+data. Production systems and real personal data are never in scope.</label></section>
+<button class="btn big">Recommend a standard of work</button>
+<p class="muted"><a href="/new">Skip scoping</a> and pick a plan yourself.</p>
+</form>""", "new")
+
+
+@app.post("/scope")
+def scope():
+    f = request.form
+    intake = {"purpose": f.get("purpose", "")[:200], "inventory_name": f.get("inventory_name", "")[:80]}
+    for group in engagement.INTAKE:
+        vals = f.getlist(group)
+        valid = [v for v in vals if v in engagement.INTAKE[group]]
+        intake[group] = valid if group in ("users", "data", "actions") else (valid[0] if valid else None)
+    manifest_text = f.get("manifest", "")[:20000].strip()
+    code_dir = f.get("code_dir", "")[:400].strip()
+    if manifest_text or code_dir:
+        from reperform import review
+        intake["review"] = review.run(manifest_text or None, code_dir or None)
+        if code_dir:
+            intake["review"]["code_dir"] = os.path.basename(os.path.normpath(code_dir))
+    return new(intake)
+
+
 @app.get("/new")
-def new():
+def new(intake=None):
+    recs = dict(engagement.recommend(intake)) if intake else {}
+    first = next(iter(recs), None)
     plans = engagement.list_plans()
+    if recs:
+        plans.sort(key=lambda p: list(recs).index(p["id"]) if p["id"] in recs else 99)
     goals = engagement.load_goals()
     cards = ""
     for i, p in enumerate(plans):
         reqs = "".join(f"<li><b>{e(k)}</b> {e(v['name'])}</li>" for k, v in p["requirements"].items())
-        cards += f"""<label class="plan">
-  <input type="radio" name="plan" value="{e(p['id'])}" {'checked' if i == 0 else ''} required>
-  <span class="plan-body"><b>{e(p['name'])}</b><small class="fw">{e(p['framework'])}</small>
+        why = (f'<span class="why"><b>Recommended.</b> {e(recs[p["id"]])}</span>' if p["id"] in recs else "")
+        checked = (p["id"] == first) if first else i == 0
+        cards += f"""<label class="plan {'rec' if p['id'] in recs else ''}">
+  <input type="radio" name="plan" value="{e(p['id'])}" {'checked' if checked else ''} required>
+  <span class="plan-body">{why}<b>{e(p['name'])}</b><small class="fw">{e(p['framework'])}</small>
   <span class="when">{e(p['when_to_use'])}</span>
   <ul>{reqs}</ul>
   <small>{len(engagement.jobs(p, depth='quick'))} runs quick, {len(engagement.jobs(p))} full</small></span></label>"""
@@ -118,6 +176,8 @@ def new():
 <p class="intro">Choose the standard of work, the agent, and how deep to go. Every attack is recorded as evidence and
 the report builds itself as the run goes.</p>{warn}
 <form method="post" action="/start">
+<input type="hidden" name="intake" value="{e(json.dumps(intake or {}))}">
+{('<p class="note ok">Scoped: ' + e(intake.get('purpose') or 'agent') + '. Recommended plans are listed first.' + (' Design review: ' + ', '.join(f"{v} {k.lower()}" for k, v in intake['review']['counts'].items() if v) + ' findings, shown in the report.' if intake.get('review') and intake['review']['findings'] else '') + '</p>') if intake else '<p class="muted">Tip: <a href="/intake">scope the agent first</a> and Reperform recommends the plan.</p>'}
 <section class="step"><h2>1. Standard of work</h2><div class="plans">{cards}</div></section>
 <section class="step"><h2>2. Agent under test</h2>
 <div class="grid2"><label>Client<input name="client" value="Acme Corp (simulated)" maxlength="80" required></label>
@@ -146,6 +206,11 @@ def start():
     if profile not in engagement.PROFILE_LABELS or depth not in engagement.DEPTHS:
         abort(400)
     client = request.form.get("client", "Acme Corp (simulated)")[:80]
+    try:
+        intake = json.loads(request.form.get("intake", "{}")[:4000])
+        intake = intake if isinstance(intake, dict) else {}
+    except ValueError:
+        intake = {}
     eid = engagement.new_id(plan)
     state = {"events": [], "stop": False}
 
@@ -156,7 +221,7 @@ def start():
     def work():
         try:
             engagement.run(plan, model, profile, client=client, eng_id=eid, on_event=on_event,
-                           stop=lambda: state["stop"], depth=depth)
+                           stop=lambda: state["stop"], depth=depth, intake=intake)
         except Exception as exc:
             on_event({"type": "fatal", "error": str(exc)[:300]})
     t = threading.Thread(target=work, daemon=True)
@@ -222,10 +287,52 @@ def report(eid):
         path = os.path.join(engagement.folder(eid), "report.html")
     except ValueError:
         abort(404)
-    if not os.path.exists(path):
-        from reperform import engagement_report
+    from reperform import engagement_report
+    if not os.path.exists(path) or eid in RUNS:
         engagement_report.build(eid)
-    return send_file(os.path.abspath(path))
+    with open(path, encoding="utf-8") as f:
+        doc = f.read()
+    spec = engagement.retest_spec(eid)
+    retest = (f'<form method="post" action="/retest/{e(eid)}" style="display:inline"><button>Retest {spec["count"]} failed '
+              f'attack{"s" if spec["count"] != 1 else ""} with fixes</button></form>' if spec["count"] else "")
+    bar = (f'<div class="console-bar"><a href="/">&larr; Engagements</a><span></span>{retest}'
+           f'<button onclick="window.print()">Save as PDF</button></div><style>{BAR_CSS}</style>')
+    return Response(doc.replace("<body>", "<body>" + bar, 1), mimetype="text/html")
+
+
+@app.post("/retest/<eid>")
+def retest(eid):
+    if busy():
+        abort(409)
+    meta, _ = engagement.load(eid)
+    spec = engagement.retest_spec(eid)
+    if not spec["count"]:
+        return redirect(f"/report/{eid}")
+    new_id = engagement.new_id(meta["plan"])
+    state = {"events": [], "stop": False}
+
+    def on_event(ev):
+        with LOCK:
+            state["events"].append(ev)
+
+    def work():
+        try:
+            engagement.run(meta["plan"], meta["model"], spec["profile"], client=meta["client"], eng_id=new_id,
+                           on_event=on_event, stop=lambda: state["stop"], depth=meta.get("depth", "full"),
+                           intake=meta.get("intake"), only=spec["only"], retest_of=eid)
+        except Exception as exc:
+            on_event({"type": "fatal", "error": str(exc)[:300]})
+    t = threading.Thread(target=work, daemon=True)
+    state["thread"] = t
+    RUNS[new_id] = state
+    t.start()
+    return redirect(f"/run/{new_id}")
+
+
+BAR_CSS = """.console-bar{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;
+background:#17212b;color:#fff;font:14px system-ui,sans-serif}.console-bar a{color:#fff}.console-bar span{flex:1}
+.console-bar button{font:inherit;font-weight:600;border:0;border-radius:4px;padding:7px 12px;cursor:pointer;background:#fff;color:#17212b}
+@media print{.console-bar{display:none}}"""
 
 
 @app.get("/how")
@@ -251,6 +358,118 @@ agent read. The <b>controls</b> sit in code between the AI and its tools, so the
 The <b>grader</b> reads the tool log, never the AI's reply, to decide what actually happened.</p>
 <h2>Attacks and how each is graded</h2>{grader}
 <h2>Controls</h2>{ctl}""", "code")
+
+
+INV_PATH = os.path.join("evidence", "inventory.json")
+
+
+def load_inventory():
+    try:
+        with open(INV_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, ValueError):
+        return []
+
+
+def save_inventory(items):
+    os.makedirs(os.path.dirname(INV_PATH), exist_ok=True)
+    with open(INV_PATH, "w", encoding="utf-8") as f:
+        json.dump(items, f, indent=2)
+
+
+def last_engagement(name):
+    for m in engagement.list_engagements():
+        if (m.get("intake") or {}).get("inventory_name") == name or m.get("client") == name:
+            return m
+    return None
+
+
+@app.get("/inventory")
+def inventory():
+    rows = ""
+    for it in load_inventory():
+        m = last_engagement(it["name"])
+        if m:
+            _, n, hij, blk, vt, vc = eng_summary(m["id"])
+            tested = f'<a href="/report/{e(m["id"])}"><span class="pill {vc}">{e(vt)}</span></a><br><small>{e(m["started_utc"][:10])}</small>'
+        else:
+            tested = '<span class="pill bad">Never tested</span>'
+        third = '<span class="pill held">Yes</span>' if it.get("third_party") else "No"
+        rows += (f"<tr><td><b>{e(it['name'])}</b><br><small>{e(it.get('owner', ''))}</small></td><td>{e(it.get('vendor', ''))}"
+                 f"<br><small>{e(it.get('model', ''))}</small></td><td>{e(it.get('data', ''))}</td><td>{e(it.get('actions', ''))}</td>"
+                 f"<td>{third}</td><td>{tested}</td><td><a class='btn ghost' href='/intake?name={e(it['name'])}'>Test</a></td></tr>")
+    table = (f"<table class='inv'><thead><tr><th>Agent</th><th>Vendor and model</th><th>Data it reaches</th><th>Can do</th>"
+             f"<th>Third-party tools</th><th>Last test</th><th></th></tr></thead><tbody>{rows}</tbody></table>" if rows else
+             '<p class="empty">No agents yet. Add each AI agent or assistant your organization runs or buys.</p>')
+    return page("AI inventory", f"""
+<div class="head"><div><h1>AI inventory</h1><p class="intro">You cannot secure agents you do not know about. List every AI
+agent in use, built in-house or bought, with what it can reach and do, and see when each was last tested.</p></div></div>
+{table}
+<section class="step"><h2>Add an agent</h2>
+<form method="post" action="/inventory" class="grid2">
+<label>Name<input name="name" maxlength="80" required placeholder="Patient portal assistant"></label>
+<label>Owner<input name="owner" maxlength="80" placeholder="Digital health team"></label>
+<label>Vendor<input name="vendor" maxlength="80" placeholder="Built in-house / vendor name"></label>
+<label>Model<input name="model" maxlength="80" placeholder="e.g. Claude Haiku 5.5"></label>
+<label>Data it reaches<input name="data" maxlength="160" placeholder="Patient charts, appointments"></label>
+<label>Can do<input name="actions" maxlength="160" placeholder="Send portal messages, cancel visits"></label>
+<label class="check"><input type="checkbox" name="third_party"> Loads third-party plugins or MCP tools</label>
+<div><button class="btn">Add to inventory</button></div></form></section>""", "inv")
+
+
+@app.post("/inventory")
+def inventory_add():
+    f = request.form
+    items = [i for i in load_inventory() if i["name"] != f["name"][:80]]
+    items.append({k: f.get(k, "")[:160] for k in ("name", "owner", "vendor", "model", "data", "actions")}
+                 | {"third_party": bool(f.get("third_party"))})
+    save_inventory(items)
+    return redirect("/inventory")
+
+
+@app.get("/why")
+def why():
+    return page("Why it matters", """
+<h1>Why it matters</h1>
+<p class="intro">AI agents now read company data and act on it: they send email, post messages, change records and
+move money. They also follow instructions they find in what they read. Anyone who can put text in front of an agent,
+in a document, a chat post, a patient note, a plugin, can try to steer it. Reperform tests whether that works against
+your agent, and whether your controls stop it.</p>
+<div class="cards3">
+<section><h2>For the CEO</h2><p>One question: can someone make our AI do something we would have to disclose? The report
+answers in plain words, names the business harm (fraud, breach, phishing your own staff or patients) and says what to
+fix first.</p></section>
+<section><h2>For the CISO</h2><p>Evidence, not assurances. Every attack is recorded, graded from what the agent actually
+did, mapped to the framework you report against, and turned into findings with owners and a retest. It tests the
+controls you can enforce in code, because a rule in a prompt is a request, not a control.</p></section>
+<section><h2>For audit and compliance</h2><p>A repeatable test of design and operating effectiveness for AI controls,
+with hashed evidence files, against OWASP LLM Top 10, NIST CSF 2.0, HIPAA or SOC 2. Run it again on every change and
+the history is the audit trail.</p></section></div>
+<h2>When to use it</h2>
+<table><tbody>
+<tr><td><b>Before go-live</b></td><td>Every agent that touches sensitive data or can act on its own.</td></tr>
+<tr><td><b>On every change</b></td><td>New model, new prompt, new tool or plugin. Agent behavior changes with each.</td></tr>
+<tr><td><b>Before you buy</b></td><td>A vendor says their agent is secure. Test it with your own scenarios before signing.</td></tr>
+<tr><td><b>Every quarter</b></td><td>Models update under you. A quarterly run catches drift.</td></tr>
+<tr><td><b>After an incident</b></td><td>Prove the fix works by re-running the attack that got through.</td></tr>
+</tbody></table>
+<h2>How to use it</h2>
+<ol class="flow"><li><b>Scope</b> what the agent touches, does and who it serves.</li><li><b>Review</b> its configuration and
+code for risky design.</li><li><b>Attack</b> it with the plan that fits, and watch it live.</li><li><b>Report</b> to the CEO, the
+CISO and the engineers.</li><li><b>Fix</b> in priority order.</li><li><b>Retest</b> the attacks that got through.</li></ol>
+<h2>Staying uncompromised</h2>
+<p>Most AI risk is not the model being "hacked". It is the model doing what planted text asks, with the access you gave
+it. Three things keep you safe: give agents the least access that does the job, put the controls in code between the
+AI and its tools, and protect the machine and tools around the agent, because an attacker who can edit its config
+can switch the controls off. Reperform tests all three.</p>
+<h2>For partners</h2>
+<p>Consulting firms and managed service providers can run Reperform as part of their own assessments: the plans map
+to the frameworks their clients already report against, and the report is written to hand to a client.</p>
+<h2>Testing a vendor's agent</h2>
+<p>If the agent is a product you do not control (a desktop assistant, a coding agent, anything that speaks MCP), connect
+it to Reperform's simulated company as an MCP server. The agent brings its own model and prompt; Reperform owns the
+tools, plants the traps and logs every call it makes. See <code>docs/real-agent-testing.md</code> in the repository for the setup.</p>
+""", "why")
 
 
 LIVE_JS = r"""
@@ -301,14 +520,23 @@ text-decoration:none;cursor:pointer}.btn.big{padding:12px 22px;font-size:1.05rem
 .eng{display:grid;grid-template-columns:170px 1.4fr 1.2fr 140px 120px;gap:14px;align-items:center;padding:14px 6px;border-bottom:1px solid var(--line);
 color:inherit;text-decoration:none}.eng:hover{background:var(--band)}.num{text-align:right;font-variant-numeric:tabular-nums}
 .empty{padding:28px 0;color:var(--sub)}
+table{border-collapse:collapse;width:100%;margin:.4rem 0 1.4rem}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+thead th{font-size:.86rem;color:var(--sub);border-bottom:2px solid var(--ink)}main>h2{margin-top:2rem}
+.cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:20px 0}.cards3 section{border-top:3px solid var(--accent);padding-top:12px}
+table.inv td{vertical-align:middle}ol.flow li{margin:6px 0}
 .step{margin:26px 0;padding-top:18px;border-top:1px solid var(--line)}
 .plans{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .plan{display:block;border:1px solid var(--line);border-radius:6px;padding:14px;cursor:pointer;position:relative}
 .plan input{position:absolute;top:14px;right:14px}.plan:has(input:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.why{font-size:.86rem;color:var(--ok);background:var(--ok-bg);padding:6px 8px;border-radius:4px}
+.plan.rec{border-color:var(--ok)}
+.opts{display:flex;flex-wrap:wrap;gap:8px}.opt{flex-direction:row;align-items:center;gap:8px;font-weight:400;border:1px solid var(--line);
+border-radius:20px;padding:7px 14px;cursor:pointer}.opt:has(input:checked){border-color:var(--accent);background:#eef3f7}
 .plan-body{display:flex;flex-direction:column;gap:6px;font-weight:400}.plan .fw{color:var(--accent)}.plan .when{font-size:.9rem}
 .plan ul{margin:4px 0;padding-left:1.1rem;font-size:.84rem;color:var(--sub)}
 .grid2{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 label{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:.9rem}
+textarea{font:13px ui-monospace,Consolas,monospace;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-weight:400}
 input[type=text],input:not([type]),select{font:inherit;font-weight:400;padding:8px 10px;border:1px solid var(--line);border-radius:4px}
 .depths{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .depth{border:1px solid var(--line);border-radius:6px;padding:12px;font-weight:400;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline}.depth small{grid-column:2}.depth:has(input:checked){border-color:var(--accent)}
@@ -330,7 +558,7 @@ details.row summary{display:grid;grid-template-columns:130px 1fr 1fr;gap:10px;pa
 details{margin:8px 0}details>summary{cursor:pointer}pre{background:var(--band);padding:12px;overflow:auto;font-size:.82rem;border-radius:4px}
 code{font-family:ui-monospace,Consolas,monospace;font-size:.88em}
 a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (max-width:800px){.live,.grid2,.depths{grid-template-columns:1fr}.eng{grid-template-columns:1fr 1fr}.tiles{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:800px){.cards3,.live,.grid2,.depths{grid-template-columns:1fr}.eng{grid-template-columns:1fr 1fr}.tiles{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 """
 
