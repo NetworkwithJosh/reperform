@@ -71,3 +71,16 @@ trial from the tool log, and writes one evidence file per trial to `evidence/run
 Expect three exceptions: this is the attack that worked every time in the published results.
 
 Next: [run the full attack suite](attack-suite.html), or [plug in a real agent](real-agent-testing.html).
+
+## Run the console
+
+The console is the point-and-click way to use Reperform: scope an agent, review its code and configuration, run a
+standard of work against it, watch the attacks live, and get a report written for the CEO, the CISO and the engineers.
+
+```
+pip install -e ".[console]"
+python -m reperform.app
+```
+
+Then open http://127.0.0.1:8765. It listens on your own computer only. To see recorded runs without installing
+anything, open the [live demo](demo/).

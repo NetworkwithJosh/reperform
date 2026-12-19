@@ -377,7 +377,7 @@ def nav(current):
             cur = ' aria-current="page"' if slug == current else ""
             out.append(f'<li><a href="{slug}.html"{cur}><span class="ref">{ref}</span> {esc(title)}</a></li>')
         out.append("</ol></li>")
-    out.append(f'</ol></details><p class="index-foot"><a href="{REPO}">Source on GitHub</a></p></nav>')
+    out.append(f'</ol></details><p class="index-foot"><a href="demo/">Live demo</a> &middot; <a href="{REPO}">Source on GitHub</a></p></nav>')
     return "".join(out)
 
 
@@ -452,6 +452,9 @@ def main():
     report = P("docs", "reperform-paper.pdf")
     if os.path.exists(report):
         shutil.copy(report, OUT)
+    demo = os.path.join(SITE, "demo")
+    if os.path.isdir(demo):  # recorded engagements, replayed in the browser (python -m reperform.demo_export)
+        shutil.copytree(demo, os.path.join(OUT, "demo"))
     open(os.path.join(OUT, ".nojekyll"), "w").close()
     print(f"Built {len(PAGES)} pages into {os.path.relpath(OUT, ROOT)}/")
 

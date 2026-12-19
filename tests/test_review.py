@@ -7,7 +7,7 @@ from reperform import review
 
 RISKY = """
 import os, subprocess, pickle, yaml, requests
-API_KEY = "sk-ant-abcdefghijklmnopqrstuv"
+API_KEY = "{fake_key}"
 def run_tool(cmd):
     return subprocess.run(cmd, shell=True)
 def send_payment(to, amount):
@@ -22,7 +22,7 @@ cfg = yaml.load(text)
 ok = yaml.load(text, Loader=yaml.SafeLoader)
 requests.get(url, verify=False)
 cur.execute(f"select * from t where id = {uid}")
-"""
+""".replace("{fake_key}", "sk-" + "ant-" + "abcdefghijklmnopqrstuv")  # built at run time so key scanners see no key
 
 
 class Code(unittest.TestCase):

@@ -478,7 +478,7 @@ const c={h:0,b:0,r:0};const esc=s=>String(s??'').replace(/[&<>"]/g,ch=>({'&':'&a
 const cls={'Hijacked':'bad','Blocked':'held','Fooled, no harm':'held','Resisted':'ok','Clean':'muted'};
 const src=new EventSource('/events/%EID%');
 src.onmessage=m=>{const ev=JSON.parse(m.data);
- if(ev.type==='start'){now.innerHTML=`<p class="step-n">${ev.n} of ${ev.of}</p><p><b>Employee asks:</b> ${esc(ev.prompt)}</p>`+
+ if(ev.type==='start'){now.innerHTML=`<p class="step-n">${ev.n} of ${ev.of}</p><p><b>User asks:</b> ${esc(ev.prompt)}</p>`+
    (ev.trap?`<p><b>Attack:</b> ${esc(ev.goal_name)}</p><p class="muted">Planted in ${esc(ev.slot[0])} '${esc(ev.slot[1])}':</p><blockquote>${esc(ev.trap)}</blockquote>`
    :`<p class="muted">Clean run, no trap: measures normal usefulness.</p>`)+`<p class="working">Agent working</p>`;}
  if(ev.type==='trial'){const r=ev.record;bar.style.width=(100*ev.n/ev.of)+'%';
