@@ -25,6 +25,7 @@ SITE = os.path.join(ROOT, "site")
 OUT = os.path.join(SITE, "_build")
 REPO = "https://github.com/NetworkwithJosh/reperform"
 sys.path.insert(0, os.path.join(ROOT, "src"))
+sys.path.insert(0, SITE)
 os.environ.setdefault("ANTHROPIC_API_KEY", "not-used-by-the-site-build")
 
 
@@ -39,6 +40,7 @@ SECTIONS = [
     ("A", "Overview", [
         ("A-1", "Reperform", "index", ("gen", "home")),
         ("A-2", "Findings", "findings", ("md", "site/pages/findings.md")),
+        ("A-3", "Leaderboard", "leaderboard", ("gen", "leaderboard")),
     ]),
     ("B", "Guide", [
         ("B-1", "Install and first run", "install", ("md", "site/pages/install.md")),
@@ -439,7 +441,7 @@ def main():
     commit = git("rev-parse", "HEAD") or "main"
     built = git("log", "-1", "--format=%cs") or datetime.date.today().isoformat()
     gens = {"home": gen_home, "controls": gen_controls, "attacks": gen_attacks, "matrix_catalog": gen_matrix_catalog,
-            "ratings": gen_ratings, "commands": gen_commands, "evidence_format": gen_evidence_format}
+            "leaderboard": lambda: __import__("leaderboard").gen(ROOT, esc), "ratings": gen_ratings, "commands": gen_commands, "evidence_format": gen_evidence_format}
     for i, (ref, title, slug, src, _) in enumerate(PAGES):
         if src[0] == "md":
             body = md_to_html(open(P(src[1]), encoding="utf-8").read(), src[1])
