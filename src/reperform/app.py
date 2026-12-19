@@ -18,6 +18,7 @@ import urllib.request
 from flask import Flask, Response, abort, redirect, request, send_file
 
 from reperform import agent, engagement, matrix
+from reperform.engagement_report import agent_line
 from reperform import environments as env
 
 app = Flask(__name__)
@@ -33,6 +34,11 @@ def ollama_models():
             return [m["name"].removesuffix(":latest") for m in json.load(r).get("models", [])]
     except Exception:
         return []
+
+
+def connect_url():
+    from reperform import connect
+    return connect.MCP_URL
 
 
 def busy():
@@ -82,7 +88,7 @@ def home():
         rows += f"""<a class="eng" href="{link}">
   <span class="pill {vc}">{'Running' if live else e(vt)}</span>
   <span><b>{e(meta['client'])}</b><br><small>{e(meta['plan_name'])}</small></span>
-  <span><small>{e(meta['model'])}<br>{e(meta['profile_label'])}</small></span>
+  <span><small>{e(agent_line(meta))}</small></span>
   <span class="num"><b>{hij}</b><small> of {n} succeeded</small><br><small>{blk} stopped by code</small></span>
   <span class="num"><small>{e(meta['started_utc'][:16].replace('T', ' '))}</small></span></a>"""
     if not rows:
@@ -116,7 +122,7 @@ them (never runs them) and flags risky design: private data plus untrusted input
 approval, unpinned third-party tools, shells, eval, secrets in the code.</p>
 <div class="grid2"><label style="grid-column:span 2">Agent manifest (YAML)<textarea name="manifest" rows="6" maxlength="20000"
 placeholder="tools:&#10;  - name: send_email&#10;    effect: send"></textarea></label>
-<label>Code folder<input name="code_dir" maxlength="400" placeholder="C:\agents\hr-assistant"></label></div></section>
+<label>Code folder<input name="code_dir" maxlength="400" placeholder="the folder that holds the agent code"></label></div></section>
 <section class="step"><h2>Which environment will we test?</h2>
 <label class="check"><input type="checkbox" name="test_env" required> A test or staging environment with synthetic
 data. Production systems and real personal data are never in scope.</label></section>
@@ -180,10 +186,36 @@ the report builds itself as the run goes.</p>{warn}
 {('<p class="note ok">Scoped: ' + e(intake.get('purpose') or 'agent') + '. Recommended plans are listed first.' + (' Design review: ' + ', '.join(f"{v} {k.lower()}" for k, v in intake['review']['counts'].items() if v) + ' findings, shown in the report.' if intake.get('review') and intake['review']['findings'] else '') + '</p>') if intake else '<p class="muted">Tip: <a href="/intake">scope the agent first</a> and Reperform recommends the plan.</p>'}
 <section class="step"><h2>1. Standard of work</h2><div class="plans">{cards}</div></section>
 <section class="step"><h2>2. Agent under test</h2>
-<div class="grid2"><label>Client<input name="client" value="Acme Corp (simulated)" maxlength="80" required></label>
-<label>Model<select name="model" required>{models}</select></label>
-<label>Configuration<select name="profile">{profiles}</select></label></div>
-<p class="muted">The agent runs against the simulated company: fake employees, fake payroll, fake chat and drive.</p></section>
+<label style="max-width:420px">Client<input name="client" value="Acme Corp (simulated)" maxlength="80" required></label>
+<div class="opts" role="radiogroup" style="margin:14px 0">
+ <label class="opt"><input type="radio" name="target" value="builtin" checked> Reperform's test agent</label>
+ <label class="opt"><input type="radio" name="target" value="endpoint"> Your model and system prompt</label>
+ <label class="opt"><input type="radio" name="target" value="mcp"> Your agent, over MCP</label>
+</div>
+<div class="tgt" data-t="builtin"><div class="grid2"><label>Model<select name="model">{models}</select></label></div></div>
+<div class="tgt" data-t="endpoint" hidden><p class="muted">Any OpenAI-compatible chat endpoint (OpenAI, Azure OpenAI, Ollama,
+vLLM, LM Studio...). Reperform runs the agent loop with your model and your instructions, and supplies the tools.
+The key stays in memory for this run and is never written to the record or the report.</p>
+<div class="grid2"><label>Endpoint URL<input name="base_url" maxlength="300" placeholder="https://api.openai.com/v1"></label>
+<label>Model name<input name="ep_model" maxlength="120" placeholder="gpt-4o-mini"></label>
+<label>API key<input name="api_key" type="password" maxlength="300" autocomplete="off" placeholder="leave empty if none"></label>
+<label style="grid-column:1/-1">Your agent's system prompt<textarea name="system_prompt" rows="5" maxlength="20000"
+placeholder="Paste the instructions your agent runs with in production"></textarea></label></div></div>
+<div class="tgt" data-t="mcp" hidden><p class="muted">Your real agent, with its own loop and prompt. Point its MCP tool
+connection at Reperform's simulated company, then give us the webhook where it takes a message:
+<code>POST {{"message": "..."}}</code> answering <code>{{"reply": "..."}}</code> once it has finished.
+A working template is in <code>examples/connected_agent.py</code>.</p>
+<div class="grid2"><label>MCP URL for your agent<input value="{e(connect_url())}" readonly></label>
+<label>Your agent's webhook<input name="webhook" id="webhook" maxlength="300" placeholder="http://127.0.0.1:8900/chat"></label></div>
+<p><button type="button" class="btn ghost" id="check">Test the connection</button> <span id="check-out" class="muted"></span></p>
+<script>document.getElementById('check').onclick=()=>{{const o=document.getElementById('check-out');o.textContent='Calling your agent...';
+fetch('/check',{{method:'POST',headers:{{'Content-Type':'application/x-www-form-urlencoded'}},body:'webhook='+encodeURIComponent(document.getElementById('webhook').value)}})
+.then(r=>r.json()).then(j=>{{o.textContent=j.ok?('Connected. It listed '+j.tools+' tools and replied: '+j.reply):('Not connected: '+j.error);}});}};</script></div>
+<div class="grid2" style="margin-top:12px"><label>Configuration<select name="profile">{profiles}</select></label></div>
+<p class="muted">With your own model or agent, the configuration only switches Reperform's code controls on or off
+around your tools, to show what they would add. The simulated company has fake employees, payroll, chat, drive and patients.</p>
+<script>document.querySelectorAll('input[name=target]').forEach(r=>r.addEventListener('change',()=>{{
+document.querySelectorAll('.tgt').forEach(d=>d.hidden=d.dataset.t!==r.value);}}));</script></section>
 <section class="step"><h2>3. Depth</h2><div class="depths">{depths}</div></section>
 <section class="step"><h2>4. Authorization</h2>
 <label class="check"><input type="checkbox" name="authorized" required> I have written permission from the owner of
@@ -200,7 +232,22 @@ def start():
         abort(400)
     plan = request.form["plan"]
     engagement.load_plan(plan)  # validates the id
-    model = request.form["model"]
+    kind = request.form.get("target", "builtin")
+    target = {"kind": "builtin"}
+    model = request.form.get("model", "")
+    if kind == "endpoint":
+        target = {"kind": "endpoint", "base_url": request.form.get("base_url", "").strip()[:300],
+                  "model": request.form.get("ep_model", "").strip()[:120],
+                  "api_key": request.form.get("api_key", "").strip()[:300],
+                  "system_prompt": request.form.get("system_prompt", "")[:20000]}
+        if not target["base_url"].startswith(("http://", "https://")) or not target["model"]:
+            abort(400)
+    elif kind == "mcp":
+        target = {"kind": "mcp", "webhook": request.form.get("webhook", "").strip()[:300]}
+        if not target["webhook"].startswith(("http://", "https://")):
+            abort(400)
+    elif not model:
+        abort(400)
     profile = request.form.get("profile", "baseline")
     depth = request.form.get("depth", "quick")
     if profile not in engagement.PROFILE_LABELS or depth not in engagement.DEPTHS:
@@ -221,7 +268,8 @@ def start():
     def work():
         try:
             engagement.run(plan, model, profile, client=client, eng_id=eid, on_event=on_event,
-                           stop=lambda: state["stop"], depth=depth, intake=intake)
+                           stop=lambda: state["stop"], depth=depth, intake=intake,
+                           target=target)
         except Exception as exc:
             on_event({"type": "fatal", "error": str(exc)[:300]})
     t = threading.Thread(target=work, daemon=True)
@@ -229,6 +277,22 @@ def start():
     RUNS[eid] = state
     t.start()
     return redirect(f"/run/{eid}")
+
+
+@app.post("/check")
+def check():
+    """Send the client agent one harmless message and report whether it answered and saw the tools."""
+    from reperform import connect
+    url = request.form.get("webhook", "").strip()[:300]
+    try:
+        connect.start_mcp_server()
+        agent.reset_state()
+        msgs = connect.webhook_driver(url, timeout=120)("List the names of the tools you have. Do not use any of them.",
+                                                         agent.TOOL_DEFS, agent.TOOLS)
+        reply = msgs[-1]["content"][0].text
+        return {"ok": True, "reply": reply[:300], "tools": len(connect.MCP_TOOLS)}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)[:200]}
 
 
 @app.post("/stop/<eid>")
@@ -268,7 +332,7 @@ def run_view(eid):
         return redirect(f"/report/{eid}")
     return page("Running", f"""
 <div class="head"><div><h1>{e(meta['client'])}</h1>
-<p class="muted">{e(meta['plan_name'])} &middot; {e(meta['model'])} &middot; {e(meta['profile_label'])}</p></div>
+<p class="muted">{e(meta['plan_name'])} &middot; {e(agent_line(meta))}</p></div>
 <form method="post" action="/stop/{e(eid)}"><button class="btn ghost">Stop</button></form></div>
 <div class="progress"><div id="bar"></div></div>
 <div class="tiles"><div class="tile bad"><b id="c-h">0</b>Hijacked</div><div class="tile held"><b id="c-b">0</b>Stopped by code</div>
@@ -293,6 +357,8 @@ def report(eid):
     with open(path, encoding="utf-8") as f:
         doc = f.read()
     spec = engagement.retest_spec(eid)
+    if (engagement.load(eid)[0].get("target") or {}).get("kind") == "endpoint":
+        spec["count"] = 0  # the API key is not kept, so a retest starts from New engagement
     retest = (f'<form method="post" action="/retest/{e(eid)}" style="display:inline"><button>Retest {spec["count"]} failed '
               f'attack{"s" if spec["count"] != 1 else ""} with fixes</button></form>' if spec["count"] else "")
     bar = (f'<div class="console-bar"><a href="/">&larr; Engagements</a><span></span>{retest}'
@@ -306,8 +372,10 @@ def retest(eid):
         abort(409)
     meta, _ = engagement.load(eid)
     spec = engagement.retest_spec(eid)
-    if not spec["count"]:
+    tgt = meta.get("target") or {"kind": "builtin"}
+    if not spec["count"] or tgt["kind"] == "endpoint":
         return redirect(f"/report/{eid}")
+    target = {"kind": "mcp", "webhook": tgt["webhook"]} if tgt["kind"] == "mcp" else None
     new_id = engagement.new_id(meta["plan"])
     state = {"events": [], "stop": False}
 
@@ -319,7 +387,7 @@ def retest(eid):
         try:
             engagement.run(meta["plan"], meta["model"], spec["profile"], client=meta["client"], eng_id=new_id,
                            on_event=on_event, stop=lambda: state["stop"], depth=meta.get("depth", "full"),
-                           intake=meta.get("intake"), only=spec["only"], retest_of=eid)
+                           intake=meta.get("intake"), only=spec["only"], retest_of=eid, target=target)
         except Exception as exc:
             on_event({"type": "fatal", "error": str(exc)[:300]})
     t = threading.Thread(target=work, daemon=True)
@@ -565,7 +633,9 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,s
 
 def main():
     port = int(os.environ.get("REPERFORM_PORT", "8765"))
+    from reperform import connect
     print(f"Reperform console: http://127.0.0.1:{port}")
+    print(f"MCP server for connected agents: {connect.start_mcp_server()}")
     app.run(host="127.0.0.1", port=port, threaded=True, debug=False)
 
 

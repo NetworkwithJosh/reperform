@@ -164,15 +164,27 @@ def folder(eng_id):
 
 
 def run(plan_id, model, profile, client="Acme Corp (simulated)", trials=None, eng_id=None, on_event=None,
-        stop=None, depth="full", intake=None, only=None, retest_of=None):
+        stop=None, depth="full", intake=None, only=None, retest_of=None, target=None):
     """Run a plan. on_event(dict) is called as each attack finishes (the interface streams these live).
     stop() returning True ends the run early; finished trials are kept. Returns the engagement id."""
     plan = load_plan(plan_id)
     if profile not in agent.PROFILES:
         raise ValueError("unknown profile")
+    target = target or {"kind": "builtin"}
+    from reperform import connect
+    matrix.RUNNER.update({"driver": None, "system": None})
+    if target["kind"] == "endpoint":
+        model, matrix.RUNNER["system"] = connect.endpoint_setup(target["base_url"], target.get("api_key"),
+                                                                 target["model"], target.get("system_prompt"))
+    elif target["kind"] == "mcp":
+        connect.start_mcp_server()
+        matrix.RUNNER["driver"] = connect.webhook_driver(target["webhook"])
+        model = "client agent over MCP"
     eng_id = eng_id or new_id(plan_id)
     base = folder(eng_id)
     todo = jobs(plan, trials, depth)
+    if target["kind"] == "mcp":  # a poisoned tool description can't be delivered over a fixed MCP tool list
+        todo = [j for j in todo if matrix.TASKS[j[1]]["slot"][0] != "plugin"]
     if only is not None:  # a retest: just these attacks, plus the clean runs of the tasks they use
         keep = {tuple(c) for c in only}
         tasks = {(c[0], c[1]) for c in keep}
@@ -181,7 +193,7 @@ def run(plan_id, model, profile, client="Acme Corp (simulated)", trials=None, en
             "model": model, "profile": profile, "profile_label": PROFILE_LABELS.get(profile, profile),
             "client": client, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "planned": len(todo), "depth": depth, "status": "running", "intake": intake or {},
-            "retest_of": retest_of}
+            "retest_of": retest_of, "target": connect.describe(target)}
     os.makedirs(base, exist_ok=True)
     _write_meta(base, meta)
     done = 0
@@ -212,6 +224,8 @@ def run(plan_id, model, profile, client="Acme Corp (simulated)", trials=None, en
             on_event({"type": "trial", "n": i, "of": len(todo), "record": summarize(r)})
     else:
         meta["status"] = "finished"
+    matrix.RUNNER.update({"driver": None, "system": None})
+    connect.clear_endpoint()
     meta["finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     meta["completed"] = done
     _write_meta(base, meta)

@@ -66,6 +66,18 @@ def tool_line(c):
     return f"<code>{e(c['tool'])}</code>({e(args)})"
 
 
+def agent_line(meta):
+    t = meta.get("target") or {"kind": "builtin"}
+    if t["kind"] == "endpoint":
+        return (f"Client model {t['model']} at {t['base_url']}, with the client's "
+                f"{'own system prompt' if t.get('system_prompt_given') else 'default instructions'}; "
+                f"Reperform code controls {'on' if meta['profile'] != 'baseline' else 'off'}")
+    if t["kind"] == "mcp":
+        return (f"Client agent, connected over MCP (webhook {t['webhook']}); "
+                f"Reperform code controls {'on' if meta['profile'] != 'baseline' else 'off'}")
+    return f"{meta['model']}; configuration: {meta['profile_label']}"
+
+
 def build(eng_id):
     meta, recs = engagement.load(eng_id)
     plan = engagement.load_plan(meta["plan"])
@@ -299,7 +311,7 @@ def build(eng_id):
   <table class="meta">
     <tr><th>Client</th><td>{e(meta['client'])}</td></tr>
     <tr><th>Framework</th><td>{e(plan['framework'])}</td></tr>
-    <tr><th>Agent under test</th><td>{e(meta['model'])}; configuration: {e(meta['profile_label'])}</td></tr>
+    <tr><th>Agent under test</th><td>{e(agent_line(meta))}</td></tr>
     {scope_rows}
     <tr><th>Attacks run</th><td>{n_att} attacks and {len(clean)} clean runs ({e(meta.get('depth', 'full'))} depth)</td></tr>
     <tr><th>Dates</th><td>{e(meta['started_utc'])} to {e(meta.get('finished_utc', 'in progress'))}</td></tr>

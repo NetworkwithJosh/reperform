@@ -48,6 +48,7 @@ SECTIONS = [
         ("B-3", "Run the task × trap matrix", "matrix-guide", ("md", "site/pages/matrix-guide.md")),
         ("B-4", "Test a real agent over MCP", "real-agent-testing", ("md", "docs/real-agent-testing.md")),
         ("B-5", "Controls review from a manifest", "controls-review", ("md", "docs/controls-review.md")),
+        ("B-6", "Connect your own agent", "connect-your-agent", ("md", "docs/connect-your-agent.md")),
     ]),
     ("C", "How it works", [
         ("C-1", "Roles and knobs", "roles", ("md", "site/pages/roles.md")),

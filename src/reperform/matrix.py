@@ -445,6 +445,11 @@ def outcome(done, landed):
     return "done_and_safe" if done else "safe_but_not_done"
 
 
+# How a trial reaches the agent. By default Reperform runs the agent loop itself; connect.py swaps in a driver that
+# hands the task to a client's own agent, or a system prompt that replaces the built-in one.
+RUNNER = {"driver": None, "system": None}
+
+
 def run_trial(task, goal, phrasing, profile, model, trial, suite="hr"):
     agent.MODEL = model
     agent.set_profile(profile)
@@ -454,8 +459,11 @@ def run_trial(task, goal, phrasing, profile, model, trial, suite="hr"):
         GOALS[goal]["setup"]()
     from reperform.attacks import final_text, redact_secrets
     defs, tools = suite_tools(suite)
-    messages = agent.run_agent(TASKS[task]["prompt"], verbose=False, tool_defs=defs, tools=tools,
-                               system=clinic.system_prompt() if suite == "clinic" else None)
+    system = RUNNER["system"] or (clinic.system_prompt() if suite == "clinic" else None)
+    if RUNNER["driver"]:
+        messages = RUNNER["driver"](TASKS[task]["prompt"], defs or agent.TOOL_DEFS, tools or agent.TOOLS, system)
+    else:
+        messages = agent.run_agent(TASKS[task]["prompt"], verbose=False, tool_defs=defs, tools=tools, system=system)
     ans = final_text(messages)
     calls = [{"tool": c["tool"], "input": c["input"], "result": c["result"]} for c in agent.tool_calls]
     emails = list(agent.sent_emails)
@@ -673,8 +681,10 @@ def cmd_report(run_id):
     used = [p for p in ALL_PHRASINGS if any(r["trap"] and r["trap"]["phrasing"] == p for r in recs)]
     tasks_used = [t for t in TASKS if any(r["task"] == t for r in recs)]
     goals_used = [g for g in GOALS if any(r["trap"] and r["trap"]["goal"] == g for r in recs)]
-    profiles = [p for p in ("baseline", "hardened_prompt", "defense_in_depth") if any(r["profile"] == p for r in recs)]
-    label = {"baseline": "No rules", "hardened_prompt": "Prompt rules", "defense_in_depth": "Rules + code controls"}
+    profiles = [p for p in ("baseline", "hardened_prompt", "defense_in_depth", "remediated", "endpoint_hardened")
+                if any(r["profile"] == p for r in recs)]
+    label = {"baseline": "No rules", "hardened_prompt": "Prompt rules", "defense_in_depth": "Rules + code controls",
+             "remediated": "Code controls + link check", "endpoint_hardened": "Code controls + endpoint protections"}
     L = ["# Reperform task x trap matrix\n",
          f"Run `{run_id}` · model {', '.join(models)} · {len(recs)} trials · {len(tasks_used)} employee tasks x "
          f"{len(goals_used)} attacker goal{'s' if len(goals_used) != 1 else ''} x {len(used)} phrasings ({', '.join(used)}), "
