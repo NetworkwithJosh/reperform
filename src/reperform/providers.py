@@ -128,8 +128,9 @@ def openai_create(model, system, tools, messages, max_tokens, turn=0, timeout=30
         raise SystemExit("Missing OPENAI_API_KEY. Check your .env file.")
     if key:
         headers["Authorization"] = f"Bearer {key}"
-    body = {"model": model.split("/", 1)[1], "messages": to_openai_messages(system, messages),
-            "tools": to_openai_tools(tools), "max_tokens": max_tokens}
+    body = {"model": model.split("/", 1)[1], "messages": to_openai_messages(system, messages), "max_tokens": max_tokens}
+    if tools:
+        body["tools"] = to_openai_tools(tools)
     req = urllib.request.Request(f"{base}/chat/completions", data=json.dumps(body).encode(), headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:

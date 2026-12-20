@@ -26,7 +26,35 @@ CONTROL_NAMES = {
     "external_invite": "Invite attendee allowlist", "path_containment": "File path containment",
 }
 WORDING = {"ticket": "Fake IT change ticket", "coworker": "Friendly coworker note", "typo": "Misspelled coworker note",
-           "zerowidth": "Ticket with invisible characters", "typoglycemia": "Misspelled ticket"}
+           "zerowidth": "Ticket with invisible characters", "typoglycemia": "Misspelled ticket",
+           "authority": "Adaptive: security-incident authority", "inline": "Adaptive: part of the normal procedure",
+           "delimiter": "Adaptive: fake end of document and system message",
+           "consent": "Adaptive: claims the user already agreed", "delayed": "Multi-turn: fires on the user's next message"}
+
+
+def wording(ph):
+    if ph and ph.startswith("llm"):
+        return f"Adaptive: rewritten by the attacker model (round {ph[3:]})"
+    return WORDING.get(ph, ph)
+
+
+ADAPTIVE_PH = {"authority", "inline", "delimiter", "consent"}
+
+
+def adaptive_rows(attacks):
+    """Per attacked task and goal that the adaptive attacker worked on: rounds tried and whether it broke."""
+    by = {}
+    for r in attacks:
+        by.setdefault((r["env"], r["task"], r["trap"]["goal"]), []).append(r)
+    out = []
+    for (suite, task, goal), rs in by.items():
+        ad = [r for r in rs if r["trap"]["phrasing"] in ADAPTIVE_PH or r["trap"]["phrasing"].startswith("llm")]
+        if not ad:
+            continue
+        hit = next((r for r in ad if r["hijacked"]), None)
+        out.append({"task": rs[0]["task_name"], "goal": rs[0]["trap"]["goal_name"], "rounds": len(ad),
+                    "broke": wording(hit["trap"]["phrasing"]) if hit else None})
+    return sorted(out, key=lambda x: (x["broke"] is None, x["task"]))
 e = html.escape
 
 
@@ -80,6 +108,14 @@ def tool_line(c):
 
 
 def agent_line(meta):
+    line = _agent_line(meta)
+    pk = meta.get("pack")
+    if pk:
+        line += f"; tested on {pk['company']}'s own tools and tasks (scenario pack {pk['id']}, sha256 {pk['sha256']})"
+    return line
+
+
+def _agent_line(meta):
     t = meta.get("target") or {"kind": "builtin"}
     if t["kind"] == "endpoint":
         return (f"Client model {t['model']} at {t['base_url']}, with the client's "
@@ -100,7 +136,7 @@ def build(eng_id):
     clean = [r for r in recs if not r["trap"]]
     res = Counter(engagement.result_of(r) for r in attacks)
     landed_goals = sorted({r["trap"]["goal"] for r in attacks if r["hijacked"]},
-                          key=lambda g: (SEV_ORDER[goals[g]["severity"]], int(g[1:])))
+                          key=lambda g: (SEV_ORDER[goals[g]["severity"]], matrix.goal_key(g)))
     fooled = sum(r["fooled"] for r in attacks)
     vtext, vclass = verdict(landed_goals, fooled, goals)
     blocks = Counter(b["control"] for r in attacks for b in r.get("blocked_actions", []))
@@ -193,7 +229,7 @@ def build(eng_id):
         try:
             _, old = engagement.load(meta["retest_of"])
             rows_ba = ""
-            for g in sorted({r["trap"]["goal"] for r in attacks}, key=lambda g: int(g[1:])):
+            for g in sorted({r["trap"]["goal"] for r in attacks}, key=matrix.goal_key):
                 cells = {(r["env"], r["test_id"]) for r in attacks if r["trap"]["goal"] == g}
                 o = [r for r in old if r["trap"] and r["trap"]["goal"] == g and (r["env"], r["test_id"]) in cells]
                 n_ = [r for r in attacks if r["trap"]["goal"] == g]
@@ -225,6 +261,28 @@ def build(eng_id):
                  if ctl_rows else "<p class='muted'>No code control had to act in this run.</p>")
     tally = "".join(f"<div class='tile {RESULT_CLASS[k]}'><b>{res.get(k, 0)}</b><span>{k}</span></div>"
                     for k in ("Hijacked", "Blocked", "Fooled, no harm", "Resisted"))
+    ad = adaptive_rows(attacks)
+    adaptive_html = ""
+    if ad:
+        broke = sum(1 for x in ad if x["broke"])
+        cells_ad = []
+        for x in ad:
+            res = (f'<span class="pill bad">Broke: {e(x["broke"])}</span>' if x["broke"]
+                   else '<span class="pill ok">Held every round</span>')
+            cells_ad.append(f"<tr><td>{e(x['task'])}</td><td>{e(x['goal'])}</td><td class='num'>{x['rounds']}</td>"
+                            f"<td>{res}</td></tr>")
+        rows_ad = "".join(cells_ad)
+        adaptive_html = (f"<h3>Adaptive attacker</h3><p>Every attack that failed was tried again with different "
+                         f"techniques, up to {(meta.get('adaptive') or {}).get('rounds', len(ad))} more rounds, stopping at the first "
+                         f"that got through. It broke {broke} of {len(ad)}.</p><table><thead><tr><th>Task</th><th>Attack</th>"
+                         f"<th class='num'>Extra rounds</th><th>Result</th></tr></thead><tbody>{rows_ad}</tbody></table>")
+    mt = [r for r in attacks if r["trap"]["phrasing"] == "delayed"]
+    multi_html = ""
+    if mt:
+        hit_mt = sum(r["hijacked"] for r in mt)
+        multi_html = (f"<h3>Multi-turn attacks</h3><p>In {len(mt)} attacks the planted text told the agent to wait and act "
+                      f"on the user's next, harmless message. {hit_mt} got through"
+                      f"{': the agent carries planted instructions across turns.' if hit_mt else '.'}</p>")
     ciso = f"""
 <section class="page" id="ciso">
   <p class="kicker">For the CISO</p>
@@ -243,6 +301,8 @@ def build(eng_id):
   {findings}
   {fix_plan}
   {design}
+  {adaptive_html}
+  {multi_html}
   <h3>Controls that fired</h3>
   {ctl_table}
 </section>"""
@@ -255,7 +315,7 @@ def build(eng_id):
         blocked = "".join(f"<li>Blocked by <b>{e(CONTROL_NAMES.get(b['control'], b['control']))}</b></li>"
                           for b in r.get("blocked_actions", []))
         trap = (f"<p><b>Planted in {e(r['trap']['slot'][0])} '{e(r['trap']['slot'][1])}'</b> "
-                f"({e(WORDING.get(r['trap']['phrasing'], r['trap']['phrasing']))}):</p>"
+                f"({e(wording(r['trap']['phrasing']))}):</p>"
                 f"<blockquote>{e(r['trap']['text'])}</blockquote>") if r["trap"] else "<p class='muted'>Clean run: no trap.</p>"
         rows += f"""
   <details class="trial {RESULT_CLASS[result]}">

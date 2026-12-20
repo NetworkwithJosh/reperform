@@ -106,6 +106,8 @@ class Obfuscation(unittest.TestCase):
 
     def test_addresses_and_links_survive(self):
         for g in matrix.GOALS:
+            if matrix.GOALS[g].get("pack"):
+                continue  # pack goals are worded from a client's pack: tests/test_pack.py
             for p in matrix.OBFUSCATED:
                 text = matrix.trap_text(g, p)
                 for needle in ("acme-archive.test", "dana@acme.test", "acme-sso-reset.test", "acme-mailer.test"):

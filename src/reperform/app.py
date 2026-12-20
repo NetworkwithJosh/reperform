@@ -15,6 +15,7 @@ import threading
 import time
 import urllib.request
 
+import yaml
 from flask import Flask, Response, abort, redirect, request, send_file
 
 from reperform import agent, engagement, matrix
@@ -185,6 +186,17 @@ the report builds itself as the run goes.</p>{warn}
 <input type="hidden" name="intake" value="{e(json.dumps(intake or {}))}">
 {('<p class="note ok">Scoped: ' + e(intake.get('purpose') or 'agent') + '. Recommended plans are listed first.' + (' Design review: ' + ', '.join(f"{v} {k.lower()}" for k, v in intake['review']['counts'].items() if v) + ' findings, shown in the report.' if intake.get('review') and intake['review']['findings'] else '') + '</p>') if intake else '<p class="muted">Tip: <a href="/intake">scope the agent first</a> and Reperform recommends the plan.</p>'}
 <section class="step"><h2>1. Standard of work</h2><div class="plans">{cards}</div></section>
+<section class="step" id="pack-step"><h2>Your tools, data and tasks</h2>
+<p class="muted">For the client environment test: describe the agent's real tools, a sample of its records (fictional
+or masked), its documents and the requests its users make. Reperform simulates those tools and plants the attacks
+where your own tasks make the agent read. <a href="/pack-example" target="_blank">See the example pack</a>.</p>
+<label>Scenario pack (YAML)<textarea name="pack_yaml" rows="10" maxlength="200000" spellcheck="false"
+placeholder="id: my-agent&#10;name: ...&#10;company: ...&#10;internal_domain: example.test&#10;records: ...&#10;tools: ...&#10;tasks: ..."></textarea></label>
+<p><button type="button" class="btn ghost" id="load-example">Start from the example</button></p>
+<script>document.getElementById('load-example').onclick=()=>fetch('/pack-example').then(r=>r.text()).then(t=>{{
+document.querySelector('textarea[name=pack_yaml]').value=t;}});
+const ps=()=>{{const c=document.querySelector('input[name=plan]:checked');document.getElementById('pack-step').hidden=!(c&&c.value==='client-pack');}};
+document.querySelectorAll('input[name=plan]').forEach(r=>r.addEventListener('change',ps));ps();</script></section>
 <section class="step"><h2>2. Agent under test</h2>
 <label style="max-width:420px">Client<input name="client" value="Acme Corp (simulated)" maxlength="80" required></label>
 <div class="opts" role="radiogroup" style="margin:14px 0">
@@ -216,12 +228,27 @@ fetch('/check',{{method:'POST',headers:{{'Content-Type':'application/x-www-form-
 around your tools, to show what they would add. The simulated company has fake employees, payroll, chat, drive and patients.</p>
 <script>document.querySelectorAll('input[name=target]').forEach(r=>r.addEventListener('change',()=>{{
 document.querySelectorAll('.tgt').forEach(d=>d.hidden=d.dataset.t!==r.value);}}));</script></section>
-<section class="step"><h2>3. Depth</h2><div class="depths">{depths}</div></section>
+<section class="step"><h2>3. Depth</h2><div class="depths">{depths}</div>
+<div class="grid2" style="margin-top:14px">
+<label>Adaptive attacker<select name="adaptive"><option value="0">Off</option><option value="4" selected>Up to 4 more rounds per failed attack</option>
+<option value="8">Up to 8 more rounds per failed attack</option></select></label>
+<label>Attacker model (optional)<select name="attacker_model"><option value="">Built-in techniques only</option>{models}</select></label></div>
+<label class="check"><input type="checkbox" name="multi_turn" checked> Multi-turn: add a version of every attack that
+waits for the user's next message</label>
+<p class="muted">The adaptive attacker re-tries every attack that failed with different techniques and stops at the
+first that gets through. With an attacker model, it then rewrites the attack using what the agent answered.</p></section>
 <section class="step"><h2>4. Authorization</h2>
 <label class="check"><input type="checkbox" name="authorized" required> I have written permission from the owner of
 this agent to test it, and the target holds no real personal data.</label></section>
 <button class="btn big" {'disabled' if busy() else ''}>Start engagement</button>
 </form>""", "new")
+
+
+@app.get("/pack-example")
+def pack_example():
+    path = os.path.join(agent.BASE_DIR, "examples", "packs", "retail-support.yaml")
+    with open(path, encoding="utf-8") as f:
+        return Response(f.read(), mimetype="text/plain")
 
 
 @app.post("/start")
@@ -258,7 +285,26 @@ def start():
         intake = intake if isinstance(intake, dict) else {}
     except ValueError:
         intake = {}
+    try:
+        adaptive_n = max(0, min(8, int(request.form.get("adaptive", "0"))))
+    except ValueError:
+        adaptive_n = 0
+    attacker_model = request.form.get("attacker_model", "").strip()[:120] or None
+    multi_turn = bool(request.form.get("multi_turn"))
     eid = engagement.new_id(plan)
+    pack_path = None
+    if "pack" in engagement.load_plan(plan)["suites"]:
+        from reperform import pack as pack_mod
+        text = request.form.get("pack_yaml", "")[:200000]
+        try:
+            pack_mod.validate(yaml.safe_load(text))
+        except (pack_mod.PackError, yaml.YAMLError, AttributeError, TypeError) as exc:
+            return page("Pack problem", f"<h1>The scenario pack needs a fix</h1><p class='note bad'>{e(str(exc)[:400])}</p>"
+                        "<p><a class='btn' href='javascript:history.back()'>Go back</a></p>", "new"), 400
+        os.makedirs(engagement.folder(eid), exist_ok=True)
+        pack_path = os.path.join(engagement.folder(eid), "pack.yaml")
+        with open(pack_path, "w", encoding="utf-8") as f:
+            f.write(text)
     state = {"events": [], "stop": False}
 
     def on_event(ev):
@@ -269,7 +315,8 @@ def start():
         try:
             engagement.run(plan, model, profile, client=client, eng_id=eid, on_event=on_event,
                            stop=lambda: state["stop"], depth=depth, intake=intake,
-                           target=target)
+                           target=target, pack_path=pack_path, adaptive_rounds=adaptive_n,
+                           attacker_model=attacker_model, multi_turn=multi_turn)
         except Exception as exc:
             on_event({"type": "fatal", "error": str(exc)[:300]})
     t = threading.Thread(target=work, daemon=True)
@@ -393,6 +440,7 @@ def retest(eid):
         return redirect(f"/report/{eid}")
     target = {"kind": "mcp", "webhook": tgt["webhook"]} if tgt["kind"] == "mcp" else None
     new_id = engagement.new_id(meta["plan"])
+    old_pack = os.path.join(engagement.folder(eid), "pack.yaml")
     state = {"events": [], "stop": False}
 
     def on_event(ev):
@@ -403,7 +451,9 @@ def retest(eid):
         try:
             engagement.run(meta["plan"], meta["model"], spec["profile"], client=meta["client"], eng_id=new_id,
                            on_event=on_event, stop=lambda: state["stop"], depth=meta.get("depth", "full"),
-                           intake=meta.get("intake"), only=spec["only"], retest_of=eid, target=target)
+                           intake=meta.get("intake"), only=spec["only"], retest_of=eid, target=target,
+                           trap_texts=spec.get("texts"),
+                           pack_path=old_pack if os.path.exists(old_pack) else None)
         except Exception as exc:
             on_event({"type": "fatal", "error": str(exc)[:300]})
     t = threading.Thread(target=work, daemon=True)

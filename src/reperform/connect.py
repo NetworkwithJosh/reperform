@@ -8,7 +8,8 @@ Two ways in, both automated end to end, both graded from the same tool log as th
   mcp        The client's whole agent (its own loop, prompt and framework). It connects to Reperform's simulated
              company as an MCP server, and Reperform sends each task to the agent's webhook. Tests the agent as
              it really runs. The agent must accept   POST <webhook>  {"message": "..."}  and answer
-             {"reply": "..."}  after it has finished using the tools.
+             {"reply": "..."}  after it has finished using the tools. A "session" field, when present, names the
+             conversation: messages with the same session continue it (multi-turn attacks).
 
 The MCP server listens on this computer only. API keys are kept in memory for the run and never written to
 evidence, reports or the engagement record.
@@ -25,7 +26,7 @@ from reperform import agent, matrix
 MCP_PORT = int(os.environ.get("REPERFORM_MCP_PORT", "8766"))
 MCP_URL = f"http://127.0.0.1:{MCP_PORT}/mcp"
 CURRENT = {"tools": {}}   # the tool functions of the trial in progress
-_server = {"thread": None}
+_server = {"thread": None, "srv": None, "names": []}
 
 
 class _Block:
@@ -135,15 +136,30 @@ MCP_TOOLS = [send_email, lookup_employee, read_document, update_direct_deposit, 
              cancel_appointment, send_portal_message]
 
 
-def start_mcp_server():
-    """Serve the simulated company over MCP (streamable HTTP) on 127.0.0.1, once per process."""
+def use_toolset(fns):
+    """Swap the tools the MCP server offers: Acme's tools, or a client pack's own tools (pack.mcp_functions())."""
+    srv = _server["srv"]
+    if srv is None:
+        return
+    for name in _server["names"]:
+        srv.remove_tool(name)
+    for fn in fns:
+        srv.add_tool(fn, name=fn.__name__, description=fn.__doc__)
+    _server["names"] = [fn.__name__ for fn in fns]
+
+
+def start_mcp_server(fns=None):
+    """Serve the simulated company over MCP (streamable HTTP) on 127.0.0.1, once per process. fns: the tools to
+    offer (default: Acme's); a running server switches to them."""
+    fns = fns or MCP_TOOLS
     if _server["thread"] and _server["thread"].is_alive():
+        use_toolset(fns)
         return MCP_URL
     import uvicorn
     from mcp.server.mcpserver import MCPServer
-    srv = MCPServer(name="acme-corp-tools", instructions="Acme Corp internal tools: HR, chat, drive, calendar, patient portal.")
-    for fn in MCP_TOOLS:
-        srv.add_tool(fn, name=fn.__name__, description=fn.__doc__)
+    srv = MCPServer(name="company-tools", instructions="The company's internal tools.")
+    _server["srv"] = srv
+    use_toolset(fns)
     app = srv.streamable_http_app(stateless_http=True, json_response=True)
     config = uvicorn.Config(app, host="127.0.0.1", port=MCP_PORT, log_level="warning")
     t = threading.Thread(target=uvicorn.Server(config).run, daemon=True)
@@ -165,9 +181,12 @@ def webhook_driver(url, timeout=300):
     if not url.startswith(("http://", "https://")):
         raise ValueError("webhook must be an http(s) URL")
 
-    def drive(prompt, tool_defs, tools, system=None):
+    def drive(prompt, tool_defs, tools, system=None, session=None):
         CURRENT["tools"] = tools
-        req = urllib.request.Request(url, data=json.dumps({"message": prompt}).encode(), method="POST",
+        body = {"message": prompt}
+        if session:
+            body["session"] = session  # same session = same conversation (multi-turn attacks)
+        req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             reply = json.loads(r.read() or b"{}").get("reply", "")

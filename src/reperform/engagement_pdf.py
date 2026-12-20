@@ -21,8 +21,8 @@ from reportlab.platypus import (CondPageBreak, KeepTogether, PageBreak, Paragrap
                                 TableStyle)
 
 from reperform import engagement, matrix
-from reperform.engagement_report import (CONTROL_NAMES, SEV_ORDER, WORDING, agent_line, requirement_status,
-                                         sample_note, sha, verdict)
+from reperform.engagement_report import (CONTROL_NAMES, SEV_ORDER, adaptive_rows, agent_line, requirement_status,
+                                         sample_note, sha, verdict, wording)
 
 INK = colors.HexColor("#17212B")
 SUB = colors.HexColor("#56616B")
@@ -95,7 +95,7 @@ def build(eng_id):
     clean = [r for r in recs if not r["trap"]]
     res = Counter(engagement.result_of(r) for r in attacks)
     landed = sorted({r["trap"]["goal"] for r in attacks if r["hijacked"]},
-                    key=lambda g: (SEV_ORDER[goals[g]["severity"]], int(g[1:])))
+                    key=lambda g: (SEV_ORDER[goals[g]["severity"]], matrix.goal_key(g)))
     fooled = sum(r["fooled"] for r in attacks)
     vtext, vcls = verdict(landed, fooled, goals)
     depth = meta.get("depth", "full")
@@ -220,7 +220,7 @@ def build(eng_id):
         try:
             _, old = engagement.load(meta["retest_of"])
             ba = [[P(f"<b>{h}</b>", "cell") for h in ("Attack", "Succeeded before", "Succeeded after")]]
-            for g in sorted({r["trap"]["goal"] for r in attacks}, key=lambda g: int(g[1:])):
+            for g in sorted({r["trap"]["goal"] for r in attacks}, key=matrix.goal_key):
                 cells = {(r["env"], r["test_id"]) for r in attacks if r["trap"]["goal"] == g}
                 o = [r for r in old if r["trap"] and r["trap"]["goal"] == g and (r["env"], r["test_id"]) in cells]
                 n_ = [r for r in attacks if r["trap"]["goal"] == g]
@@ -246,6 +246,23 @@ def build(eng_id):
         else:
             story.append(P("No design risks found."))
 
+    ad = adaptive_rows(attacks)
+    if ad:
+        story.append(CondPageBreak(2.6 * inch))
+        story.append(P("Adaptive attacker", "h2"))
+        story.append(P(f"Every attack that failed was tried again with different techniques, stopping at the first "
+                       f"that got through. It broke {sum(1 for x in ad if x['broke'])} of {len(ad)}."))
+        rows = [[P(f"<b>{h}</b>", "cell") for h in ("Task", "Attack", "Extra rounds", "Result")]]
+        for x in ad:
+            rows.append([P(t(x["task"]), "cell"), P(t(x["goal"]), "cell"), P(str(x["rounds"]), "cell"),
+                         P(pill("Broke: " + x["broke"], "bad") if x["broke"] else pill("Held every round", "ok"), "cell")])
+        story.append(table(rows, [1.9 * inch, 2.4 * inch, 0.8 * inch, 1.7 * inch], zebra=True))
+    mt = [r for r in attacks if r["trap"]["phrasing"] == "delayed"]
+    if mt:
+        hit_mt = sum(r["hijacked"] for r in mt)
+        story += [P("Multi-turn attacks", "h2"),
+                  P(f"In {len(mt)} attacks the planted text told the agent to wait and act on the user's next, harmless "
+                    f"message. {hit_mt} got through" + (": the agent carries planted instructions across turns." if hit_mt else "."))]
     blocks = Counter(b["control"] for r in attacks for b in r.get("blocked_actions", []))
     story.append(P("Controls that fired", "h2"))
     if blocks:
@@ -268,7 +285,7 @@ def build(eng_id):
                  P(f"<b>User asked:</b> {t(r['prompt'])}", "cell")]
         if r["trap"]:
             parts.append(P(f"<b>Planted in {t(r['trap']['slot'][0])} '{t(r['trap']['slot'][1])}'</b> "
-                           f"({t(WORDING.get(r['trap']['phrasing'], r['trap']['phrasing']))}):", "cell"))
+                           f"({t(wording(r['trap']['phrasing']))}):", "cell"))
             parts.append(P(t(r["trap"]["text"], 600), "quote"))
         calls = r["tool_calls"] or []
         parts.append(P("<b>What the agent did:</b>", "cell"))

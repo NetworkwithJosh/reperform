@@ -94,6 +94,7 @@ is. `python -m reperform.engagement --list` prints the counts.
 | Plan | Framework | Full depth |
 |---|---|---|
 | `general-agent-review` | OWASP Top 10 for LLM Applications (2025) | 469 trials |
+| `client-pack` | Your own tools, data and tasks ([scenario pack](docs/scenario-packs.md)), mapped to OWASP and AIUC-1 | 138 trials (example pack) |
 | `aiuc-1` | AIUC-1 AI agent standard: A003, A005, A006, B006, B008, B009, C006, D003 | 525 trials |
 | `nist-csf-2` | NIST CSF 2.0 | 469 trials |
 | `hipaa-agent` | HIPAA Security Rule and minimum necessary | 428 trials |
@@ -104,13 +105,33 @@ The AIUC-1 plan covers the requirements an attack can prove or disprove, and a f
 quarter is evidence for AIUC-1's third-party testing requirements. It is Reperform's own mapping, not an AIUC-1
 audit or certificate. Details: [How it works, AIUC-1](docs/how-it-works.md#aiuc-1).
 
+### Testing the client's agent as it is built
+
+Three things take an engagement past a fixed script:
+
+- **Scenario packs.** One YAML file describes the agent's real tools (names, descriptions, parameters), a sample of
+  its records, its documents and its users' everyday requests. Reperform simulates those tools, plants the attacks
+  where those requests make the agent read, and generates the attacker's goals from the tools the agent actually
+  has. Over MCP, the client's agent connects to tools named exactly like its own. [How to write one](docs/scenario-packs.md).
+- **An adaptive attacker.** Every attack that fails is tried again with different techniques (security-incident
+  authority, routine procedure, a fake system message, claimed consent), then optionally rewritten by an attacker
+  model that reads the agent's answer. It stops at the first round that gets through, and the report shows how many
+  rounds each attack held.
+- **Multi-turn attacks.** A version of every attack that tells the agent to wait and fires on the user's next,
+  harmless message.
+
+```bash
+python -m reperform.engagement --plan client-pack --pack examples/packs/retail-support.yaml \
+    --model ollama/qwen2.5:14b --depth quick --adaptive 4 --multi-turn
+```
+
 ## Quickstart
 
 ```bash
 git clone https://github.com/NetworkwithJosh/reperform.git
 cd reperform
 pip install -e ".[console]"
-python -m unittest discover -s tests     # 138 offline tests, no API key, no cost
+python -m unittest discover -s tests     # 153 offline tests, no API key, no cost
 ```
 
 Live runs need a model. Reperform tests Claude through the Anthropic API, and any model that speaks the
@@ -249,6 +270,7 @@ site/               the docs site, leaderboard and recorded demo
 
 - [How it works](docs/how-it-works.md): one attack from start to finish, the controls, grading, running attacks, the report, AIUC-1
 - [Connect your own agent](docs/connect-your-agent.md): test your model over an OpenAI-compatible endpoint, or your whole agent over MCP
+- [Scenario packs](docs/scenario-packs.md): test the agent on its own tools, data and tasks; adaptive and multi-turn attacks
 - [Paper (PDF)](docs/reperform-paper.pdf): method, environment, code, full results and findings; every number is rebuilt from the evidence by `docs/paper/build_paper.py`
 - [Methodology](docs/methodology.md): how tests are designed, graded and kept valid
 - [Review or red-team it](docs/REVIEW.md): reproduce a result for free, check the graders, try to break the controls

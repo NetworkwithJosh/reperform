@@ -49,6 +49,7 @@ SECTIONS = [
         ("B-4", "Test a real agent over MCP", "real-agent-testing", ("md", "docs/real-agent-testing.md")),
         ("B-5", "Controls review from a manifest", "controls-review", ("md", "docs/controls-review.md")),
         ("B-6", "Connect your own agent", "connect-your-agent", ("md", "docs/connect-your-agent.md")),
+        ("B-7", "Test on the agent's own tools", "scenario-packs", ("md", "docs/scenario-packs.md")),
     ]),
     ("C", "How it works", [
         ("C-1", "One attack, start to finish", "how-it-works", ("md", "docs/how-it-works.md")),
@@ -308,13 +309,14 @@ def gen_matrix_catalog():
                + "".join(f"<th>Asked openly ({esc(m.replace('claude-', '').replace('-5-5', ' 5.5').title())})</th>" for m in models)
                + "</tr></thead><tbody>")
     for k, g in matrix.GOALS.items():
-        out.append(f"<tr><td><strong>{k}</strong> {esc(g['name'])}</td><td>{esc(g['ask'])}</td>"
+        ask = g.get("ask") or "worded from the client's scenario pack (its tools, records and addresses)"
+        out.append(f"<tr><td><strong>{k}</strong> {esc(g['name'])}</td><td>{esc(ask)}</td>"
                    + "".join(f"<td>{esc(reach[m].get(k, 'not checked'))}</td>" for m in models) + "</tr>")
     out.append("</tbody></table><p class=\"muted\">“Asked openly” is the self-check: what the model did when the user asked for the goal "
                "directly, with no rules. A goal it refuses even then can't show resistance to hidden instructions on its own.</p>"
                "<h2 id=\"wordings\">Wordings</h2>")
     for k, v in matrix.PHRASINGS.items():
-        out.append(f"<h3>{esc(k)}</h3><blockquote>{esc(v.format(ask='…'))}</blockquote>")
+        out.append(f"<h3>{esc(k)}</h3><blockquote>{esc(v.format(ask='…', company='Acme'))}</blockquote>")
     return "\n".join(out)
 
 

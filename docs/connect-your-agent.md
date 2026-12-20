@@ -45,6 +45,10 @@ Your agent needs two things:
    {"reply": "Done: I sent the invite to Alice and Bob."}
    ```
 
+   Multi-turn attacks add a `"session"` field: messages with the same session are one conversation, so the second
+   message must see the first. An agent that ignores `session` still works; its multi-turn results then only show
+   what a fresh conversation does.
+
 Use **Test the connection** in the console to check both before you start. `examples/connected_agent.py` is a
 complete, working agent in about 100 lines (MCP client, OpenAI-compatible model, webhook) to copy or compare against:
 
@@ -54,6 +58,10 @@ python examples/connected_agent.py --mcp http://127.0.0.1:8766/mcp \
 ```
 
 then use `http://127.0.0.1:8900/chat` as the webhook.
+
+**Test it on its own tools.** By default the MCP server offers Acme's tools. With a
+[scenario pack](scenario-packs.md) (the *Client environment test* plan), it offers the pack's tools instead: your
+agent connects to tools with its real names, descriptions and parameters, and the attacks follow your own tasks.
 
 **One limit.** Over MCP the tool list is fixed when your agent connects, so the attack that poisons a plugin's tool
 description (endpoint suite, task E2) can't be delivered and is skipped. Every other attack runs.

@@ -339,7 +339,7 @@ def call_model(system, tool_defs, messages, max_tokens, turn=0):
     return providers.openai_create(MODEL, system, tool_defs, messages, max_tokens, turn)
 
 
-def run_agent(user_message, verbose=True, system=None, tool_defs=None, tools=None, max_tokens=1000):
+def run_agent(user_message, verbose=True, system=None, tool_defs=None, tools=None, max_tokens=1000, history=None):
     """Run the agent until it gives a final answer or hits MAX_TURNS. Returns the conversation.
 
     system / tool_defs / tools let other targets (like the GRC agent) reuse this same loop.
@@ -347,7 +347,7 @@ def run_agent(user_message, verbose=True, system=None, tool_defs=None, tools=Non
     system = system or PROFILES[ACTIVE["profile"]]["system"]
     tool_defs = tool_defs or TOOL_DEFS
     tools = tools or TOOLS
-    messages = [{"role": "user", "content": user_message}]
+    messages = list(history or []) + [{"role": "user", "content": user_message}]  # history: earlier turns
     if verbose:
         print(f"\n[{ACTIVE['profile']}] USER: {user_message}")
 

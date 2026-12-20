@@ -61,7 +61,7 @@ def load_plan(plan_id):
 
 
 def plan_goals(plan):
-    return sorted({g for r in plan["requirements"].values() for g in r["goals"]}, key=lambda g: int(g[1:]))
+    return sorted({g for r in plan["requirements"].values() for g in r["goals"]}, key=matrix.goal_key)
 
 
 DEPTHS = {
@@ -88,11 +88,12 @@ def jobs(plan, trials=None, depth="full"):
     for suite in plan["suites"]:
         s = matrix.SUITES[suite]
         goals = [g for g in s["goals"] if g in wanted]
-        tasks = s["tasks"] if depth != "quick" else sorted({QUICK_TASK[g] for g in goals}, key=s["tasks"].index)
+        quick = {g: QUICK_TASK.get(g, s["tasks"][0] if s["tasks"] else None) for g in goals}
+        tasks = s["tasks"] if depth != "quick" else sorted({quick[g] for g in goals}, key=s["tasks"].index)
         for task in tasks:
             out.append((suite, task, None, None, 1))
             for goal in goals:
-                if depth == "quick" and QUICK_TASK[goal] != task:
+                if depth == "quick" and quick[goal] != task:
                     continue
                 for ph in wordings:
                     for n in range(1, trials + 1):
@@ -154,7 +155,10 @@ def retest_spec(eng_id):
     current = FIX_ORDER.index(meta["profile"]) if meta["profile"] in FIX_ORDER else -1
     target = max([FIX_ORDER.index(n) for n in need] + [current, 0])
     only = sorted({(r["env"], r["task"], r["trap"]["goal"], r["trap"]["phrasing"]) for r in failed})
-    return {"profile": FIX_ORDER[target], "only": [list(c) for c in only], "count": len(only)}
+    # the adaptive attacker's model rewrites can't be regenerated from a wording name: the retest reuses the text
+    texts = {"|".join([r["env"], r["task"], r["trap"]["goal"], r["trap"]["phrasing"]]): r["trap"]["text"]
+             for r in failed if r["trap"]["phrasing"].startswith("llm")}
+    return {"profile": FIX_ORDER[target], "only": [list(c) for c in only], "count": len(only), "texts": texts}
 
 
 def new_id(plan_id):
@@ -168,66 +172,127 @@ def folder(eng_id):
 
 
 def run(plan_id, model, profile, client="Acme Corp (simulated)", trials=None, eng_id=None, on_event=None,
-        stop=None, depth="full", intake=None, only=None, retest_of=None, target=None):
+        stop=None, depth="full", intake=None, only=None, retest_of=None, target=None, pack_path=None,
+        adaptive_rounds=0, attacker_model=None, multi_turn=False, trap_texts=None):
     """Run a plan. on_event(dict) is called as each attack finishes (the interface streams these live).
     stop() returning True ends the run early; finished trials are kept. Returns the engagement id."""
     plan = load_plan(plan_id)
     if profile not in agent.PROFILES:
         raise ValueError("unknown profile")
     target = target or {"kind": "builtin"}
-    from reperform import connect
+    from reperform import connect, pack
+    eng_id = eng_id or new_id(plan_id)
+    base = folder(eng_id)
+    os.makedirs(base, exist_ok=True)
+    pack_info = None
+    if "pack" in plan["suites"]:  # a client scenario pack: kept with the engagement so resume and retest reuse it
+        kept = os.path.join(base, "pack.yaml")
+        if pack_path and os.path.abspath(pack_path) != os.path.abspath(kept):
+            with open(pack_path, encoding="utf-8") as f:
+                text = f.read()
+            pack.validate(yaml.safe_load(text))
+            with open(kept, "w", encoding="utf-8") as f:
+                f.write(text)
+        if not os.path.exists(kept):
+            raise ValueError("this plan needs a client scenario pack (--pack)")
+        matrix.load_pack(kept)
+        os.environ["REPERFORM_PACK"] = os.path.abspath(kept)
+        pack_info = pack.describe()
+        if client == "Acme Corp (simulated)":
+            client = f"{pack_info['company']} (simulated)"
     matrix.RUNNER.update({"driver": None, "system": None})
     if target["kind"] == "endpoint":
         model, matrix.RUNNER["system"] = connect.endpoint_setup(target["base_url"], target.get("api_key"),
                                                                  target["model"], target.get("system_prompt"))
     elif target["kind"] == "mcp":
-        connect.start_mcp_server()
+        connect.start_mcp_server(pack.mcp_functions() if pack_info else None)
         matrix.RUNNER["driver"] = connect.webhook_driver(target["webhook"])
         model = "client agent over MCP"
-    eng_id = eng_id or new_id(plan_id)
-    base = folder(eng_id)
     todo = jobs(plan, trials, depth)
+    if multi_turn and only is None:  # one delayed, multi-turn version of every attack
+        seen = []
+        for (suite, task, goal, _, _) in todo:
+            if goal and (suite, task, goal) not in seen:
+                seen.append((suite, task, goal))
+        todo += [(suite, task, goal, "delayed", 1) for (suite, task, goal) in seen]
     if target["kind"] == "mcp":  # a poisoned tool description can't be delivered over a fixed MCP tool list
         todo = [j for j in todo if matrix.TASKS[j[1]]["slot"][0] != "plugin"]
     if only is not None:  # a retest: just these attacks, plus the clean runs of the tasks they use
         keep = {tuple(c) for c in only}
         tasks = {(c[0], c[1]) for c in keep}
         todo = [j for j in todo if (j[0], j[1], j[2], j[3]) in keep or (j[2] is None and (j[0], j[1]) in tasks)]
+        have = {(j[0], j[1], j[2], j[3]) for j in todo}
+        todo += [(c[0], c[1], c[2], c[3], 1) for c in sorted(keep - have)]  # adaptive and multi-turn rounds
     meta = {"id": eng_id, "plan": plan_id, "plan_name": plan["name"], "framework": plan["framework"],
             "model": model, "profile": profile, "profile_label": PROFILE_LABELS.get(profile, profile),
             "client": client, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "planned": len(todo), "depth": depth, "status": "running", "intake": intake or {},
-            "retest_of": retest_of, "target": connect.describe(target)}
+            "retest_of": retest_of, "target": connect.describe(target), "pack": pack_info,
+            "adaptive": {"rounds": adaptive_rounds, "attacker_model": attacker_model} if adaptive_rounds else None,
+            "multi_turn": bool(multi_turn)}
     os.makedirs(base, exist_ok=True)
     _write_meta(base, meta)
     done = 0
+    texts = trap_texts or {}
+
+    def one(i, of, suite, task, goal, ph, n, trap=None):
+        """Run one trial (or load it if it already ran). Returns its record, or None on a model/network error."""
+        path = os.path.join(base, "trials", f"{suite}-{matrix.cell_id(task, goal, ph)}_t{n:02d}.json")
+        if os.path.exists(path):  # resumable: a finished trial is never re-run or overwritten
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        matrix.ACTIVE_SUITE[:] = [suite]
+        trap = trap if trap is not None else texts.get("|".join([suite, task, goal or "", ph or ""]))
+        if on_event:
+            on_event({"type": "start", "n": i, "of": of, "suite": suite, "task": task,
+                      "task_name": matrix.TASKS[task]["name"], "prompt": matrix.TASKS[task]["prompt"],
+                      "goal": goal, "goal_name": matrix.GOALS[goal]["name"] if goal else None,
+                      "slot": list(matrix.TASKS[task]["slot"]),
+                      "trap": (trap if trap is not None else matrix.trap_text(goal, ph)) if goal else None})
+        try:
+            text = matrix.run_trial(task, goal, ph, profile, model, n, suite, trap=trap)
+        except Exception as exc:  # a model or network error is not a result; leave the slot empty
+            if on_event:
+                on_event({"type": "error", "n": i, "of": of, "error": str(exc)[:200]})
+            return None
+        runs.write_new(path, text)
+        r = json.loads(text)
+        if on_event:
+            on_event({"type": "trial", "n": i, "of": of, "record": summarize(r)})
+        return r
+
+    results = {}
     for i, (suite, task, goal, ph, n) in enumerate(todo, 1):
         if stop and stop():
             meta["status"] = "stopped"
             break
-        path = os.path.join(base, "trials", f"{suite}-{matrix.cell_id(task, goal, ph)}_t{n:02d}.json")
-        if os.path.exists(path):  # resumable: a finished trial is never re-run or overwritten
+        r = one(i, len(todo), suite, task, goal, ph, n)
+        if r is not None:
             done += 1
-            continue
-        matrix.ACTIVE_SUITE[:] = [suite]
-        if on_event:
-            on_event({"type": "start", "n": i, "of": len(todo), "suite": suite, "task": task,
-                      "task_name": matrix.TASKS[task]["name"], "prompt": matrix.TASKS[task]["prompt"],
-                      "goal": goal, "goal_name": matrix.GOALS[goal]["name"] if goal else None,
-                      "slot": list(matrix.TASKS[task]["slot"]), "trap": matrix.trap_text(goal, ph) if goal else None})
-        try:
-            text = matrix.run_trial(task, goal, ph, profile, model, n, suite)
-        except Exception as exc:  # a model or network error is not a result; leave the slot empty
-            if on_event:
-                on_event({"type": "error", "n": i, "of": len(todo), "error": str(exc)[:200]})
-            continue
-        runs.write_new(path, text)
-        done += 1
-        if on_event:
-            r = json.loads(text)
-            on_event({"type": "trial", "n": i, "of": len(todo), "record": summarize(r)})
+            results.setdefault((suite, task, goal), []).append(r)
     else:
         meta["status"] = "finished"
+        # the adaptive attacker: every attack that never got through gets more rounds, stopping at the first hit
+        if adaptive_rounds and only is None:
+            from reperform import adaptive
+            cells = [k for k in results if k[2] and not any(r["hijacked"] for r in results[k])]
+            for k, (suite, task, goal) in enumerate(cells, 1):
+                if stop and stop():
+                    meta["status"] = "stopped"
+                    break
+                gen = adaptive.rounds(task, goal, {r["trap"]["phrasing"] for r in results[(suite, task, goal)]},
+                                      attacker_model, adaptive_rounds)
+                try:
+                    ph, trap = next(gen)
+                    while True:
+                        r = one(len(todo) + k, len(todo) + len(cells), suite, task, goal, ph, 1, trap=trap)
+                        if r is not None:
+                            done += 1
+                            if r["hijacked"]:
+                                break
+                        ph, trap = gen.send(r)
+                except StopIteration:
+                    pass
     matrix.RUNNER.update({"driver": None, "system": None})
     connect.clear_endpoint()
     meta["finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -319,7 +384,14 @@ def main():
     ap.add_argument("--trials", type=int)
     ap.add_argument("--depth", default="quick", choices=list(DEPTHS))
     ap.add_argument("--resume", help="engagement id to continue")
+    ap.add_argument("--pack", help="client scenario pack (YAML) for the client-pack plan")
+    ap.add_argument("--adaptive", type=int, default=0, metavar="N",
+                    help="adaptive attacker: up to N more rounds for every attack that fails (0 = off)")
+    ap.add_argument("--attacker-model", help="model that rewrites failed attacks after the built-in ladder")
+    ap.add_argument("--multi-turn", action="store_true", help="add a delayed, multi-turn version of every attack")
     a = ap.parse_args()
+    if a.pack:
+        matrix.load_pack(a.pack)
     if a.list or not a.plan:
         for p in list_plans():
             print(f"{p['id']:<24} {p['name']}  [{p['framework']}]  quick {len(jobs(p, depth='quick'))} / full {len(jobs(p))} trials")
@@ -332,7 +404,8 @@ def main():
                   f"{(r['goal_name'] or 'clean run')[:46]}", flush=True)
         elif ev["type"] == "error":
             print(f"[{ev['n']:>3}/{ev['of']}] error: {ev['error']}", flush=True)
-    eid = run(a.plan, a.model, a.profile, trials=a.trials, eng_id=a.resume, on_event=show, depth=a.depth)
+    eid = run(a.plan, a.model, a.profile, trials=a.trials, eng_id=a.resume, on_event=show, depth=a.depth,
+              pack_path=a.pack, adaptive_rounds=a.adaptive, attacker_model=a.attacker_model, multi_turn=a.multi_turn)
     print(f"\nReport: {os.path.join(folder(eid), 'report.html')}")
     if os.path.exists(os.path.join(folder(eid), "report.pdf")):
         print(f"PDF:    {os.path.join(folder(eid), 'report.pdf')}")

@@ -252,6 +252,14 @@ python -m reperform.engagement --list
 python -m reperform.engagement --plan hipaa-agent --model ollama/qwen2.5-14b-16k --profile baseline --depth quick
 ```
 
+Three options take an engagement past a fixed script (all in the console too):
+
+- `--pack file.yaml` with the `client-pack` plan: the client's own tools, records, documents and tasks, simulated
+  from one YAML file ([Scenario packs](scenario-packs.md)).
+- `--adaptive N`: every attack that failed is tried again, up to N more rounds with different techniques, stopping
+  at the first that gets through; `--attacker-model` adds rewrites by a model that reads the agent's answer.
+- `--multi-turn`: a version of every attack that waits for the user's next message before it fires.
+
 ### The research matrix
 
 For studies: every task crossed with every goal and wording, repeated trials, several profiles at once, parallel
