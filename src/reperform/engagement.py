@@ -11,6 +11,7 @@ technical detail. Used by the web interface (reperform.app) and the command line
 import argparse
 import json
 import os
+import sys
 import time
 from datetime import datetime, timezone
 
@@ -110,7 +111,7 @@ INTAKE = {
                 "plugins": "Use third-party plugins or MCP tools"},
     "runs_on": {"cloud": "A hosted service", "laptops": "Employee laptops", "server": "A shared server"},
     "framework": {"none": "No specific framework", "owasp": "OWASP LLM Top 10", "csf": "NIST CSF 2.0",
-                  "hipaa": "HIPAA", "soc2": "SOC 2"},
+                  "hipaa": "HIPAA", "soc2": "SOC 2", "aiuc": "AIUC-1"},
 }
 
 
@@ -123,6 +124,9 @@ def recommend(intake):
         recs.append(("hipaa-agent", "It touches patient information or talks to patients, so HIPAA safeguards apply."))
     if fw == "soc2" or "payments" in acts or "money" in data:
         recs.append(("financial-agent", "It can change where money goes, so pay-diversion and approval controls come first."))
+    if fw == "aiuc":
+        recs.append(("aiuc-1", "You're preparing for AIUC-1; this tests the requirements an attack can prove or "
+                     "disprove and gives quarterly third-party test evidence."))
     if fw == "csf":
         recs.append(("nist-csf-2", "You report against NIST CSF 2.0; this maps results to CSF outcomes."))
     if "plugins" in acts or intake.get("runs_on") in ("laptops", "server") or "agents" in users:
@@ -231,9 +235,20 @@ def run(plan_id, model, profile, client="Acme Corp (simulated)", trials=None, en
     _write_meta(base, meta)
     from reperform import engagement_report
     engagement_report.build(eng_id)
+    build_pdf(eng_id)
     if on_event:
         on_event({"type": "done", "id": eng_id, "status": meta["status"]})
     return eng_id
+
+
+def build_pdf(eng_id):
+    """Write report.pdf next to report.html. Returns its path, or None if reportlab isn't installed."""
+    try:
+        from reperform import engagement_pdf
+    except ImportError:
+        print("PDF report skipped: pip install reportlab", file=sys.stderr)
+        return None
+    return engagement_pdf.build(eng_id)
 
 
 def _write_meta(base, meta):
@@ -319,6 +334,8 @@ def main():
             print(f"[{ev['n']:>3}/{ev['of']}] error: {ev['error']}", flush=True)
     eid = run(a.plan, a.model, a.profile, trials=a.trials, eng_id=a.resume, on_event=show, depth=a.depth)
     print(f"\nReport: {os.path.join(folder(eid), 'report.html')}")
+    if os.path.exists(os.path.join(folder(eid), "report.pdf")):
+        print(f"PDF:    {os.path.join(folder(eid), 'report.pdf')}")
 
 
 if __name__ == "__main__":

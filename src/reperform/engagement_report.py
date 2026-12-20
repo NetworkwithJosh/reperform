@@ -5,7 +5,7 @@ Three layers, for three readers:
   2. For the CISO    rating, framework requirements met or not, findings with fixes, which controls fired
   3. Technical       every attack: the request, the planted text, every tool call, the result, the evidence hash
 
-The report is one self-contained HTML file; print it to PDF from the browser. Every number is computed from
+The report is one self-contained HTML file; engagement_pdf.py builds the same report as a PDF. Every number is computed from
 the trial evidence files, which are hashed in the appendix so the report can be checked against them.
 """
 import hashlib
@@ -52,6 +52,19 @@ def requirement_status(goals_tested, recs, depth="full"):
     if blocked:
         return f"{met}, relies on code", "held", len(rs), hij, blocked
     return met, "ok", len(rs), hij, blocked
+
+
+def sample_note(meta, plan, n_att, as_html=False):
+    """Below full depth the report is a sample. Say so, and say what the full assessment adds."""
+    depth = meta.get("depth", "full")
+    if depth == "full" or meta.get("retest_of"):
+        return ""
+    full_n = len(engagement.jobs(plan, depth="full"))
+    text = (f"This is a sample. A {depth} scan ran {n_att} attacks to show whether this agent can be turned and where. "
+            f"The full assessment for this plan runs about {full_n} trials (every task, every wording, each repeated "
+            f"three times) so results are rates, not single observations, and ends with a retest after the fixes. "
+            f"That is what a control opinion for an auditor should rest on.")
+    return f"<p class='banner'>{html.escape(text)}</p>" if as_html else text
 
 
 def sha(path):
@@ -300,6 +313,7 @@ def build(eng_id):
         scope_rows = f"<tr><th>Purpose</th><td>{e(it['purpose'])}</td></tr>" + scope_rows
     status_note = ("<p class='banner'>This engagement is still running; the report updates as attacks finish.</p>"
                    if running else "")
+    status_note += sample_note(meta, plan, n_att, as_html=True)
     doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reperform report: {e(meta['client'])} - {e(plan['name'])}</title>

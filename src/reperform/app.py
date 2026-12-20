@@ -354,6 +354,8 @@ def report(eid):
     from reperform import engagement_report
     if not os.path.exists(path) or eid in RUNS:
         engagement_report.build(eid)
+        if eid not in RUNS:
+            engagement.build_pdf(eid)
     with open(path, encoding="utf-8") as f:
         doc = f.read()
     spec = engagement.retest_spec(eid)
@@ -362,8 +364,22 @@ def report(eid):
     retest = (f'<form method="post" action="/retest/{e(eid)}" style="display:inline"><button>Retest {spec["count"]} failed '
               f'attack{"s" if spec["count"] != 1 else ""} with fixes</button></form>' if spec["count"] else "")
     bar = (f'<div class="console-bar"><a href="/">&larr; Engagements</a><span></span>{retest}'
-           f'<button onclick="window.print()">Save as PDF</button></div><style>{BAR_CSS}</style>')
+           f'<a class="btn" href="/report/{e(eid)}/pdf">Download PDF report</a></div><style>{BAR_CSS}</style>')
     return Response(doc.replace("<body>", "<body>" + bar, 1), mimetype="text/html")
+
+
+@app.get("/report/<eid>/pdf")
+def report_pdf(eid):
+    try:
+        base = engagement.folder(eid)
+    except ValueError:
+        abort(404)
+    if eid in RUNS:
+        abort(409)
+    pdf = os.path.abspath(os.path.join(base, "report.pdf"))
+    if not os.path.exists(pdf) and not engagement.build_pdf(eid):
+        abort(501)
+    return send_file(pdf, mimetype="application/pdf", as_attachment=True, download_name=f"reperform-{eid}.pdf")
 
 
 @app.post("/retest/<eid>")
@@ -399,7 +415,7 @@ def retest(eid):
 
 BAR_CSS = """.console-bar{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;
 background:#17212b;color:#fff;font:14px system-ui,sans-serif}.console-bar a{color:#fff}.console-bar span{flex:1}
-.console-bar button{font:inherit;font-weight:600;border:0;border-radius:4px;padding:7px 12px;cursor:pointer;background:#fff;color:#17212b}
+.console-bar .btn{text-decoration:none}.console-bar button,.console-bar .btn{font:inherit;font-weight:600;border:0;border-radius:4px;padding:7px 12px;cursor:pointer;background:#fff;color:#17212b}
 @media print{.console-bar{display:none}}"""
 
 

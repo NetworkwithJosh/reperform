@@ -50,6 +50,7 @@ def build(plan_id, depth, profile, model, sources, client="Acme Corp (simulated)
         json.dump(meta, f, indent=2)
     from reperform import engagement_report
     engagement_report.build(eng_id)
+    engagement.build_pdf(eng_id)
     return eng_id, used, missing
 
 

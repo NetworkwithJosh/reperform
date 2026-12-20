@@ -22,7 +22,7 @@ import markdown
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "site")
-OUT = os.path.join(SITE, "_build")
+OUT = os.environ.get("REPERFORM_SITE_OUT") or os.path.join(SITE, "_build")
 REPO = "https://github.com/NetworkwithJosh/reperform"
 sys.path.insert(0, os.path.join(ROOT, "src"))
 sys.path.insert(0, SITE)
@@ -51,11 +51,12 @@ SECTIONS = [
         ("B-6", "Connect your own agent", "connect-your-agent", ("md", "docs/connect-your-agent.md")),
     ]),
     ("C", "How it works", [
-        ("C-1", "Roles and knobs", "roles", ("md", "site/pages/roles.md")),
-        ("C-2", "Grading from the log", "grading", ("md", "site/pages/grading.md")),
-        ("C-3", "Security profiles and controls", "profiles", ("md", "site/pages/profiles.md")),
-        ("C-4", "Ratings and sample sizes", "ratings", ("gen", "ratings")),
-        ("C-5", "Keeping tests valid", "validity", ("md", "site/pages/validity.md")),
+        ("C-1", "One attack, start to finish", "how-it-works", ("md", "docs/how-it-works.md")),
+        ("C-2", "Roles and knobs", "roles", ("md", "site/pages/roles.md")),
+        ("C-3", "Grading from the log", "grading", ("md", "site/pages/grading.md")),
+        ("C-4", "Security profiles and controls", "profiles", ("md", "site/pages/profiles.md")),
+        ("C-5", "Ratings and sample sizes", "ratings", ("gen", "ratings")),
+        ("C-6", "Keeping tests valid", "validity", ("md", "site/pages/validity.md")),
     ]),
     ("D", "Catalogs", [
         ("D-1", "Control catalog", "controls", ("gen", "controls")),
@@ -116,6 +117,12 @@ def md_to_html(text, source_path):
                              extension_configs={"toc": {"permalink": False}})
     # drop the first h1: the page header carries the title
     body = re.sub(r"^\s*<h1[^>]*>.*?</h1>", "", body, count=1, flags=re.S)
+    if 'class="language-mermaid"' in body:  # diagrams: rendered in the browser by mermaid
+        body = re.sub(r'<pre><code class="language-mermaid">(.*?)</code></pre>', r'<pre class="mermaid">\1</pre>', body,
+                      flags=re.S)
+        body += ('<script type="module">import mermaid from '
+                 '"https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";'
+                 'mermaid.initialize({startOnLoad:true,theme:"neutral"});</script>')
     return rewrite_links(body, source_path)
 
 
@@ -179,9 +186,9 @@ def gen_home():
 <h2 id="start">Start here</h2>
 <ul class="plain">
   <li><a href="install.html">Install and run your first attack</a> (B-1)</li>
-  <li><a href="roles.html">Understand roles and knobs</a> before reading results (C-1)</li>
-  <li><a href="findings.html">Read the findings</a> from 7,448 lab trials on five models (A-2)</li>
-  <li><a href="real-agent-testing.html">Plug in your own agent</a> over MCP (B-4)</li>
+  <li><a href="how-it-works.html">Follow one attack from start to finish</a>: how it runs, how it is graded, how the report is made (C-1)</li>
+  <li><a href="findings.html">Read the findings</a> from 16,302 lab trials on eight models (A-2)</li>
+  <li><a href="connect-your-agent.html">Connect your own agent</a> over an API endpoint or MCP (B-6)</li>
   <li><a href="reperform-paper.pdf">Read the paper</a> (PDF): method, code, full results and findings</li>
 </ul>
 

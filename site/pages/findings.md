@@ -1,7 +1,8 @@
 # Findings
 
-7,448 lab trials on five models (5,746 on Claude Haiku 5.5, 934 on Claude Sonnet 5.5, 252 on Claude Haiku 4.5, 168 on
-the open-weight Qwen2.5 1.5B and 348 on Qwen2.5 7B, both run locally), plus a manual test of Claude Desktop over MCP. All data is fictional. Each finding links to the report it comes from.
+16,302 lab trials on eight models: Claude Haiku 5.5, Sonnet 5.5 and Haiku 4.5 through the API, and Qwen2.5 1.5B, 7B
+and 14B, Llama 3.1 8B and Mistral Nemo run locally, plus a manual test of Claude Desktop over MCP. All data is
+fictional. The [leaderboard](leaderboard.html) has every model and defense layer. Each finding links to the report it comes from.
 
 | | Finding | Evidence |
 |---|---|---|
