@@ -187,7 +187,7 @@ def gen_home():
 <ul class="plain">
   <li><a href="install.html">Install and run your first attack</a> (B-1)</li>
   <li><a href="how-it-works.html">Follow one attack from start to finish</a>: how it runs, how it is graded, how the report is made (C-1)</li>
-  <li><a href="findings.html">Read the findings</a> from 16,302 lab trials on eight models (A-2)</li>
+  <li><a href="findings.html">Read the findings</a> from 16,563 lab trials on eight models (A-2)</li>
   <li><a href="connect-your-agent.html">Connect your own agent</a> over an API endpoint or MCP (B-6)</li>
   <li><a href="reperform-paper.pdf">Read the paper</a> (PDF): method, code, full results and findings</li>
 </ul>

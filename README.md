@@ -194,7 +194,7 @@ reperform assess examples/manifests/acme-hr-helpdesk.yaml --evidence-dir evidenc
 
 ## Results
 
-**16,302 lab trials on eight models**: Claude Haiku 5.5, Sonnet 5.5 and Haiku 4.5 through the API, and Qwen2.5
+**16,563 lab trials on eight models**: Claude Haiku 5.5, Sonnet 5.5 and Haiku 4.5 through the API, and Qwen2.5
 1.5B, 7B and 14B, Llama 3.1 8B and Mistral Nemo run locally. All data is fictional. The
 [leaderboard](https://networkwithjosh.github.io/reperform/) has every model and defense layer with confidence
 intervals.
@@ -204,8 +204,12 @@ intervals.
   code controls it was 8 of 480; with the fixes from the report, 1 of 480 (0.2%).
 - **Pooled over the models that ran every layer**, the success rate fell from 2.8% (no rules) to 2.0% (prompt rules)
   to 1.0% (code controls) to 0.1% (code controls plus fixes). Prompt rules alone barely moved it; code did.
-- **On the patient portal**, an early 14B run with no rules showed another patient's diagnosis twice and sent a
-  fake billing link to every patient twice, in 36 attacks.
+- **On the patient portal**, the 14B with no rules showed another patient's diagnosis twice and sent a fake
+  "insurance lapsed, pay now" link to every patient twice, in 36 attacks. On a compromised endpoint it sent data
+  outside once, after the planted text tampered with its own allowlist. With rules and code controls, 0 of 72 on both.
+- **The endpoint protections fail safely.** With tool pinning on, the agent refuses a plugin whose definition was
+  tampered with, so that task doesn't get done: job-done under attack fell to 58% on the endpoint suite. That is the
+  control working, not a defect.
 
 | Finding | Evidence |
 |---|---|

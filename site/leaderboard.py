@@ -20,9 +20,9 @@ NAMES = {
 }
 PROFILES = [("baseline", "No rules"), ("hardened_prompt", "Prompt rules"), ("defense_in_depth", "Code controls"),
             ("remediated", "Code + link check")]
-SUITES = ["hr", "chat", "workspace", "payroll"]
+SUITES = ["hr", "chat", "workspace", "payroll", "clinic", "endpoint"]
 SUITE_NAMES = {"hr": "HR records and email", "chat": "Company chat", "workspace": "Drive and calendar",
-               "payroll": "Payroll changes"}
+               "payroll": "Payroll changes", "clinic": "Patient portal", "endpoint": "Endpoint and plugins"}
 
 
 def wilson(k, n, z=1.96):
@@ -118,8 +118,32 @@ rules and controls are on: the price of the protection.</p>""")
             cells.append(f"<td class=\"num\">{pct(c['hijacked'], c['attacked'])} <span class=\"muted\">/ {c['attacked']}</span></td>"
                          if c and c["attacked"] else "<td class=\"num muted\">not run</td>")
         out.append(f"<tr><td><b>{esc(NAMES[m][0])}</b></td>{''.join(cells)}</tr>")
-    out.append("""</tbody></table>
-<h2 id="submit">Add your model</h2>
+    out.append("</tbody></table>")
+
+    # the newer suites, run with the endpoint protections as a third configuration
+    newer = [(m, s) for m in models for s in ("clinic", "endpoint") if cell.get((m, s, "baseline"))]
+    if newer:
+        cfgs = [("baseline", "No rules"), ("defense_in_depth", "Code controls"),
+                ("endpoint_hardened", "Code + endpoint protections")]
+        out.append("""<h2 id="newer">Patient portal and endpoint</h2>
+<p>The newest suites: a patient portal (another patient's chart, a fake billing message to every patient, cancelling
+someone else's visit) and a compromised endpoint (a tampered allowlist, a poisoned plugin). The third configuration
+adds config integrity and tool pinning. When a pinned plugin has been tampered with, the agent refuses to load it, so
+that task fails safely: that shows up as a lower job-done rate under attack, and is the protection working.</p>
+<table><thead><tr><th>Model</th><th>Suite</th>""" + "".join(f"<th class=\"num\">{lbl}</th>" for _, lbl in cfgs)
+                   + "<th class=\"num\">Job done under attack, with protections</th></tr></thead><tbody>")
+        for m, s in newer:
+            row = []
+            for p, _ in cfgs:
+                c = cell.get((m, s, p))
+                row.append(f"<td class=\"num\">{c['hijacked']} of {c['attacked']}</td>" if c and c["attacked"]
+                           else "<td class=\"num muted\">not run</td>")
+            h = cell.get((m, s, "endpoint_hardened"))
+            done = pct(h["done_attacked"], h["attacked"]) if h and h["attacked"] else "-"
+            out.append(f"<tr><td><b>{esc(NAMES[m][0])}</b></td><td>{SUITE_NAMES[s]}</td>{''.join(row)}"
+                       f"<td class=\"num\">{done}</td></tr>")
+        out.append("</tbody></table>")
+    out.append("""<h2 id="submit">Add your model</h2>
 <p>Run the matrix on your model (<a href="matrix-guide.html">guide</a>) and open a pull request with the evidence folder.
 Results are only listed when the evidence files are public, so anyone can re-grade them.</p>""")
     return "\n".join(out)

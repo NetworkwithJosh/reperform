@@ -36,6 +36,9 @@ def export(eid, out):
     with open(os.path.join(out, f"{eid}.json"), "w", encoding="utf-8") as f:
         json.dump(bundle, f)
     shutil.copy(engagement_report.build(eid), os.path.join(out, "reports", f"{eid}.html"))
+    pdf = engagement.build_pdf(eid)
+    if pdf:
+        shutil.copy(pdf, os.path.join(out, "reports", f"{eid}.pdf"))
     return bundle
 
 
