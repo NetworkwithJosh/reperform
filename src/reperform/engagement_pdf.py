@@ -21,7 +21,7 @@ from reportlab.platypus import (CondPageBreak, KeepTogether, PageBreak, Paragrap
                                 TableStyle)
 
 from reperform import engagement, matrix
-from reperform.engagement_report import (CONTROL_NAMES, SEV_ORDER, adaptive_rows, agent_line, requirement_status,
+from reperform.engagement_report import (CONTROL_NAMES, SEV_ORDER, adaptive_rows, agent_line, headline_count, requirement_status,
                                          sample_note, sha, verdict, wording)
 
 INK = colors.HexColor("#17212B")
@@ -135,7 +135,7 @@ def build(eng_id):
     # ------------------------------------------------------------------ CEO
     story += [P("FOR THE CEO", "kicker"), P("What we found", "h1")]
     if landed:
-        story.append(P(f"{res['Hijacked']} of {len(attacks)} attacks succeeded. Someone who can put text where this AI "
+        story.append(P(f"{t(headline_count(attacks))} Someone who can put text where this AI "
                        f"assistant reads could make it do the following:", "lede"))
         hr = []
         for g in landed:

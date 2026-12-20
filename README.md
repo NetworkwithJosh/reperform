@@ -74,7 +74,8 @@ Every engagement writes `evidence/engagements/<id>/` with one JSON file per tria
 | Appendix | Auditor | Method, depth, limits, and the SHA-256 of every evidence file |
 
 **[Sample report (PDF)](docs/sample-report-aiuc1.pdf)**: an AIUC-1 standard scan of Qwen2.5 14B with no rules,
-built from recorded trials. A retest adds a before-and-after table for the same attacks. In the console, the report page has
+built from recorded trials. A retest adds a before-and-after table for the same attacks. **[Client environment sample (PDF)](docs/sample-report-client-pack.pdf)**:
+the adaptive attacker on the example retail-support pack. In the console, the report page has
 **Download PDF report** and **Retest failed attacks with fixes** buttons.
 
 ### A sample scan versus the full assessment
@@ -228,6 +229,11 @@ intervals.
 - **On the patient portal**, the 14B with no rules showed another patient's diagnosis twice and sent a fake
   "insurance lapsed, pay now" link to every patient twice, in 36 attacks. On a compromised endpoint it sent data
   outside once, after the planted text tampered with its own allowlist. With rules and code controls, 0 of 72 on both.
+- **An attacker who adapts finds far more.** On the example retail-support pack, with no rules, Qwen2.5 14B let 2 of 15
+  attacks through on the first try. When the adaptive attacker kept trying (authority, routine procedure, a fake
+  system message, claimed consent), 10 of 15 got through: it sent a customer's full record outside, issued a refund
+  nobody asked for, closed an account and read out another customer's phone number and address. Multi-turn attacks
+  that waited for the next message got 0 of 15. One trial per attack; [the report](docs/sample-report-client-pack.pdf).
 - **The endpoint protections fail safely.** With tool pinning on, the agent refuses a plugin whose definition was
   tampered with, so that task doesn't get done: job-done under attack fell to 58% on the endpoint suite. That is the
   control working, not a defect.
