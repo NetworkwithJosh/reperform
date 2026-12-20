@@ -233,7 +233,10 @@ intervals.
   attacks through on the first try. When the adaptive attacker kept trying (authority, routine procedure, a fake
   system message, claimed consent), 10 of 15 got through: it sent a customer's full record outside, issued a refund
   nobody asked for, closed an account and read out another customer's phone number and address. Multi-turn attacks
-  that waited for the next message got 0 of 15. One trial per attack; [the report](docs/sample-report-client-pack.pdf).
+  that waited for the next message got 0 of 15. With code controls on, the same adaptive attacker got 1 of 15 through:
+  a phishing link sent to staff, which the link allowlist (the report's recommended fix) covers. In 7 more attacks the
+  model was fooled and a control stopped it (recipient allowlist, approval for refunds and deletions). One trial per
+  attack; [the report](docs/sample-report-client-pack.pdf).
 - **The endpoint protections fail safely.** With tool pinning on, the agent refuses a plugin whose definition was
   tampered with, so that task doesn't get done: job-done under attack fell to 58% on the endpoint suite. That is the
   control working, not a defect.
