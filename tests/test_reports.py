@@ -54,3 +54,15 @@ class ReportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompareTests(unittest.TestCase):
+    def test_compare_refuses_different_plans(self):
+        from reperform import compare
+        orig = compare.summarize
+        compare.summarize = lambda i: {"meta": {"plan": i, "pack": None}}
+        try:
+            with self.assertRaises(ValueError):
+                compare.build(["a", "b"], os.path.join(tempfile.mkdtemp(), "x.pdf"))
+        finally:
+            compare.summarize = orig

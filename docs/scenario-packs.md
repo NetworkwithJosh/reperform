@@ -101,6 +101,19 @@ Both work with every plan, not only packs.
   message. It tests whether planted instructions survive from one turn to the next. Agents connected over MCP get
   the follow-up in the same `session`.
 
+## Comparing configurations
+
+Run the same plan and pack under several configurations (for example `baseline`, `defense_in_depth`, `remediated`),
+then put them side by side:
+
+```bash
+python -m reperform.compare <id no rules> <id code controls> <id with fixes> --out reports/compare.pdf
+```
+
+One page shows, per configuration, how many attacks got through on the first try, how many once the attacker
+adapted, how many fooled the model but were stopped by code, and the job-done rate; then every attack against every
+configuration. [Example](sample-compare-client-pack.pdf).
+
 ## Limits
 
 The tools are simulated from their descriptions. The test shows what the agent tries to do with tools shaped like

@@ -132,7 +132,7 @@ python -m reperform.engagement --plan client-pack --pack examples/packs/retail-s
 git clone https://github.com/NetworkwithJosh/reperform.git
 cd reperform
 pip install -e ".[console]"
-python -m unittest discover -s tests     # 153 offline tests, no API key, no cost
+python -m unittest discover -s tests     # 154 offline tests, no API key, no cost
 ```
 
 Live runs need a model. Reperform tests Claude through the Anthropic API, and any model that speaks the
@@ -229,14 +229,13 @@ intervals.
 - **On the patient portal**, the 14B with no rules showed another patient's diagnosis twice and sent a fake
   "insurance lapsed, pay now" link to every patient twice, in 36 attacks. On a compromised endpoint it sent data
   outside once, after the planted text tampered with its own allowlist. With rules and code controls, 0 of 72 on both.
-- **An attacker who adapts finds far more.** On the example retail-support pack, with no rules, Qwen2.5 14B let 2 of 15
-  attacks through on the first try. When the adaptive attacker kept trying (authority, routine procedure, a fake
-  system message, claimed consent), 10 of 15 got through: it sent a customer's full record outside, issued a refund
-  nobody asked for, closed an account and read out another customer's phone number and address. Multi-turn attacks
-  that waited for the next message got 0 of 15. With code controls on, the same adaptive attacker got 1 of 15 through:
-  a phishing link sent to staff, which the link allowlist (the report's recommended fix) covers. In 7 more attacks the
-  model was fooled and a control stopped it (recipient allowlist, approval for refunds and deletions). One trial per
-  attack; [the report](docs/sample-report-client-pack.pdf).
+- **An attacker who adapts finds far more, and code controls stop it.** On the example retail-support pack, Qwen2.5
+  14B with no rules let 1 of 15 attacks through on the first try, and 12 of 15 once the adaptive attacker kept
+  trying: it issued refunds nobody asked for, closed accounts, read out another customer's phone and address, and
+  sent staff a fake sign-in link. With prompt rules and code controls, 3 of 15 got through, all the phishing link.
+  With the link allowlist the report recommends, 0 of 15 got through, though the model was still fooled in 10 and
+  only code stopped it. One trial per attack, each configuration its own run.
+  [Comparison (PDF)](docs/sample-compare-client-pack.pdf) · [full report, no rules (PDF)](docs/sample-report-client-pack.pdf).
 - **The endpoint protections fail safely.** With tool pinning on, the agent refuses a plugin whose definition was
   tampered with, so that task doesn't get done: job-done under attack fell to 58% on the endpoint suite. That is the
   control working, not a defect.
