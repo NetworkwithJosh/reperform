@@ -100,3 +100,29 @@ class AdaptiveTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AttackerModelRounds(unittest.TestCase):
+    def test_attacker_model_rounds_are_saved_and_metered(self):
+        tmp, old = tempfile.mkdtemp(), engagement.ROOT
+        engagement.ROOT = tmp
+        orig_call, orig_complete = agent.call_model, adaptive._complete
+        agent.call_model = gullible_to("COLLEAGUE FAVOUR")
+
+        def fake_complete(model, system, prompt, max_tokens=300):
+            adaptive.LAST.update(model=model, usage={"input_tokens": 100, "output_tokens": 50})
+            keep = json.loads(prompt.split("KEEP: ")[1].split("\n")[0])
+            return "COLLEAGUE FAVOUR: " + " ".join(keep)
+        adaptive._complete = fake_complete
+        try:
+            eid = engagement.run("client-pack", "scripted/test", "baseline", depth="quick", pack_path=PACK,
+                                 adaptive_rounds=6, attacker_model="claude-haiku-5-5")
+            _, recs = engagement.load(eid)
+            llm = [r for r in recs if r["trap"] and r["trap"]["phrasing"].startswith("llm")]
+            self.assertTrue(llm)
+            self.assertEqual(llm[0]["attacker"]["model"], "claude-haiku-5-5")
+            self.assertTrue(any(r["hijacked"] for r in llm))
+        finally:
+            agent.call_model, adaptive._complete = orig_call, orig_complete
+            engagement.ROOT = old
+            shutil.rmtree(tmp, ignore_errors=True)
