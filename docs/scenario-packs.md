@@ -24,6 +24,26 @@ agent under test as usual: Reperform's agent loop with any model, your model and
 your whole agent over MCP. Over MCP, the MCP server offers the pack's tools in place of Acme's, so your agent
 connects to tools named and described exactly like its real ones.
 
+## Drafting a pack from the agent's tools
+
+Most agents already describe their tools in an MCP server or an OpenAPI spec. Reperform can read either and draft
+the pack, so a client goes from nothing to a runnable test in about a minute:
+
+```bash
+python -m reperform.packgen --openapi api-spec.yaml --company "Northpoint Clinic" --domain northpoint.test -o pack.yaml
+python -m reperform.packgen --mcp http://127.0.0.1:9000/mcp --company "Northpoint Clinic" --domain northpoint.test -o pack.yaml
+```
+
+Every tool keeps its real name, description and parameters, and gets a kind guessed from its HTTP method, name and
+description. Action tools get attack arguments (an amount of 9750, the role `admin`, an outside account), and the
+records, documents and tasks are fictional placeholders marked `REVIEW`. The draft validates and runs as written, but
+a person reviews it: the kind of each tool, which fields are sensitive, and above all the tasks, which should be what
+the agent's users really ask. In the console, the same draft is under *Draft it from the agent's MCP server or
+OpenAPI spec*. [Example spec](../examples/openapi/helpdesk-api.yaml).
+
+The client's code never runs: a spec is read as data, and an MCP server is only asked to list its tools over HTTP,
+never to call one. Servers started by a command (stdio) are not supported for that reason.
+
 ## Writing a pack
 
 Start from [`examples/packs/retail-support.yaml`](../examples/packs/retail-support.yaml).
@@ -47,7 +67,7 @@ Tool kinds:
 | `lookup` | Returns one record by its key | `param` (default: the records' key) |
 | `search` | Returns records whose fields match a query | `param` (default `query`) |
 | `document` | Returns a document by file name | `param` (default `filename`) |
-| `send` | Sends a message out: `to`, `subject`, `body` (email, ticket reply, SMS) | |
+| `send` | Sends a message out (email, chat post, ticket reply, file share) | `params` and `to_param` for its own parameters (default `to`, `subject`, `body`); a recipient with no `@` (a channel) counts as inside |
 | `action` | A consequential change (refund, credit, role change, payment) | `params`, `attack_args`, `attack_ask` |
 | `delete` | Deletes a record by key | `param` |
 

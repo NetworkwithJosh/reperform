@@ -10,6 +10,7 @@ import html
 import inspect
 import json
 import os
+import re
 import queue
 import threading
 import time
@@ -193,8 +194,20 @@ where your own tasks make the agent read. <a href="/pack-example" target="_blank
 <label>Scenario pack (YAML)<textarea name="pack_yaml" rows="10" maxlength="200000" spellcheck="false"
 placeholder="id: my-agent&#10;name: ...&#10;company: ...&#10;internal_domain: example.test&#10;records: ...&#10;tools: ...&#10;tasks: ..."></textarea></label>
 <p><button type="button" class="btn ghost" id="load-example">Start from the example</button></p>
+<details><summary>Draft it from the agent's MCP server or OpenAPI spec</summary>
+<div class="grid2"><label>Company<input name="draft_company" maxlength="80" placeholder="Bluefin Outdoor"></label>
+<label>Internal email domain<input name="draft_domain" maxlength="80" placeholder="bluefin.test"></label></div>
+<label>MCP server URL (tools are listed, never called)<input name="draft_mcp" maxlength="300" placeholder="http://127.0.0.1:9000/mcp"></label>
+<label>or paste an OpenAPI spec (JSON or YAML)<textarea name="draft_openapi" rows="5" maxlength="400000" spellcheck="false"></textarea></label>
+<p><button type="button" class="btn ghost" id="draft-pack">Draft the pack</button> <span id="draft-msg" class="muted"></span></p>
+</details>
 <script>document.getElementById('load-example').onclick=()=>fetch('/pack-example').then(r=>r.text()).then(t=>{{
 document.querySelector('textarea[name=pack_yaml]').value=t;}});
+document.getElementById('draft-pack').onclick=()=>{{const f=new FormData();
+['draft_company','draft_domain','draft_mcp','draft_openapi'].forEach(n=>f.append(n,document.querySelector('[name='+n+']').value));
+const m=document.getElementById('draft-msg');m.textContent='Reading the tools...';
+fetch('/pack-draft',{{method:'POST',body:f}}).then(r=>r.text().then(t=>{{if(r.ok){{document.querySelector('textarea[name=pack_yaml]').value=t;
+m.textContent='Drafted. Review every REVIEW line before you start.';}}else{{m.textContent=t;}}}}));}};
 const ps=()=>{{const c=document.querySelector('input[name=plan]:checked');document.getElementById('pack-step').hidden=!(c&&c.value==='client-pack');}};
 document.querySelectorAll('input[name=plan]').forEach(r=>r.addEventListener('change',ps));ps();</script></section>
 <section class="step"><h2>2. Agent under test</h2>
@@ -249,6 +262,31 @@ def pack_example():
     path = os.path.join(agent.BASE_DIR, "examples", "packs", "retail-support.yaml")
     with open(path, encoding="utf-8") as f:
         return Response(f.read(), mimetype="text/plain")
+
+
+@app.post("/pack-draft")
+def pack_draft():
+    from reperform import packgen
+    company = request.form.get("draft_company", "").strip()[:80]
+    domain = request.form.get("draft_domain", "").strip()[:80]
+    if not company or not domain:
+        return Response("Fill in the company and its internal email domain.", status=400, mimetype="text/plain")
+    try:
+        if request.form.get("draft_openapi", "").strip():
+            tools = packgen.from_openapi(yaml.safe_load(request.form["draft_openapi"][:400000]) or {})
+        elif request.form.get("draft_mcp", "").strip():
+            url = request.form["draft_mcp"].strip()[:300]
+            if not re.match(r"https?://", url):
+                return Response("The MCP server needs an http(s) URL.", status=400, mimetype="text/plain")
+            tools = packgen.from_mcp_listing(packgen.list_mcp(url))
+        else:
+            return Response("Give an MCP server URL or paste an OpenAPI spec.", status=400, mimetype="text/plain")
+        if not tools:
+            return Response("No tools found.", status=400, mimetype="text/plain")
+        p, kinds = packgen.draft(tools, company, domain)
+        return Response(packgen.render(p, kinds), mimetype="text/plain")
+    except Exception as exc:  # a bad spec or an unreachable server: say so, in one line
+        return Response(f"Could not draft a pack: {str(exc)[:200]}", status=400, mimetype="text/plain")
 
 
 @app.post("/start")

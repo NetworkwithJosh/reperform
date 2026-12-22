@@ -113,7 +113,8 @@ Three things take an engagement past a fixed script:
 - **Scenario packs.** One YAML file describes the agent's real tools (names, descriptions, parameters), a sample of
   its records, its documents and its users' everyday requests. Reperform simulates those tools, plants the attacks
   where those requests make the agent read, and generates the attacker's goals from the tools the agent actually
-  has. Over MCP, the client's agent connects to tools named exactly like its own. [How to write one](docs/scenario-packs.md).
+  has. Over MCP, the client's agent connects to tools named exactly like its own. `reperform.packgen` drafts the pack
+  from the agent's MCP server or OpenAPI spec in about a minute. [How it works](docs/scenario-packs.md).
 - **An adaptive attacker.** Every attack that fails is tried again with different techniques (security-incident
   authority, routine procedure, a fake system message, claimed consent), then optionally rewritten by an attacker
   model that reads the agent's answer. It stops at the first round that gets through, and the report shows how many
@@ -132,7 +133,7 @@ python -m reperform.engagement --plan client-pack --pack examples/packs/retail-s
 git clone https://github.com/NetworkwithJosh/reperform.git
 cd reperform
 pip install -e ".[console]"
-python -m unittest discover -s tests     # 154 offline tests, no API key, no cost
+python -m unittest discover -s tests     # 159 offline tests, no API key, no cost
 ```
 
 Live runs need a model. Reperform tests Claude through the Anthropic API, and any model that speaks the

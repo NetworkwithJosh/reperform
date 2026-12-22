@@ -255,6 +255,11 @@ def run(plan_id, model, profile, client="Acme Corp (simulated)", trials=None, en
             if on_event:
                 on_event({"type": "error", "n": i, "of": of, "error": str(exc)[:200]})
             return None
+        if ph and ph.startswith("llm"):  # meter the attacker model's rewrite with the round it produced
+            from reperform import adaptive
+            rec = json.loads(text)
+            rec["attacker"] = dict(adaptive.LAST)
+            text = matrix.redact_secrets(json.dumps(rec, indent=2, default=str))
         runs.write_new(path, text)
         r = json.loads(text)
         if on_event:

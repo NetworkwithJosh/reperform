@@ -29,20 +29,25 @@ def trial_cost(rec):
 
 def totals():
     by_model = defaultdict(lambda: [0, 0.0])
-    for path in glob.glob("evidence/runs/*/*/*.json"):
+    paths = glob.glob("evidence/runs/*/*/*.json") + glob.glob("evidence/engagements/*/trials/*.json")
+    for path in paths:
         with open(path, encoding="utf-8") as f:
             rec = json.load(f)
         if "usage" not in rec and "model" not in rec:
             continue  # external MCP runs: the agent paid for its own model
         by_model[rec.get("model", "?")][0] += 1
         by_model[rec.get("model", "?")][1] += trial_cost(rec)
+        att = rec.get("attacker") or {}
+        if att.get("model"):  # the adaptive attacker's rewrite that produced this round
+            by_model[att["model"] + " (attacker)"][1] += trial_cost({"model": att["model"], "usage": att.get("usage")})
     total = sum(v[1] for v in by_model.values()) + UNMETERED_USD
     return total, dict(by_model)
 
 
 def avg_cost(model, prefix):
     costs = []
-    for path in glob.glob("evidence/runs/*/*/*.json"):
+    paths = glob.glob("evidence/runs/*/*/*.json") + glob.glob("evidence/engagements/*/trials/*.json")
+    for path in paths:
         with open(path, encoding="utf-8") as f:
             rec = json.load(f)
         if rec.get("model") == model and rec.get("test_id", "").startswith(prefix) and rec.get("usage"):

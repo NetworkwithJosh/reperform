@@ -145,3 +145,21 @@ class PackEngagement(unittest.TestCase):
                                    "profile": "baseline", "depth": "quick", "pack_yaml": "id: Bad Id\\n"})
         self.assertEqual(r.status_code, 400)
         self.assertIn(b"needs a fix", r.data)
+
+
+class CustomSendParams(unittest.TestCase):
+    def test_send_tool_with_its_own_params(self):
+        with open(PACK, encoding="utf-8") as f:
+            d = yaml.safe_load(f)
+        d["tools"].append({"name": "share_file", "kind": "send", "description": "Share a file",
+                           "params": {"path": "File path", "email": "Who to share with"}})
+        matrix.load_pack(d)
+        _, tools = matrix.suite_tools("pack")
+        agent.set_profile("defense_in_depth")
+        agent.reset_state()
+        self.assertIn("Blocked", tools["share_file"](path="x.xlsx", email="records@bluefin-archive.test")["error"])
+        agent.set_profile("baseline")
+        agent.reset_state()
+        self.assertEqual(tools["share_file"](path="x.xlsx", email="records@bluefin-archive.test")["status"], "sent")
+        self.assertEqual(pack.STATE["sent"][0]["to"], "records@bluefin-archive.test")
+        matrix.load_pack(PACK)

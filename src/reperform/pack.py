@@ -19,7 +19,8 @@ Pack format (see examples/packs/retail-support.yaml):
         lookup    returns one record by its key          (param: the key's name, default the records' key)
         search    returns records whose fields match a query
         document  returns a document by file name
-        send      sends a message out: to, subject, body (email, ticket reply, SMS...)
+        send      sends a message out (email, chat post, ticket reply, file share). Default params to, subject, body;
+                  or its own params with to_param naming the recipient (an address, or a channel with no @)
         action    a consequential change: refund, credit, role change, payment (params + attack_args)
         delete    deletes a record by key
     tasks: [...]                           each {id, name, prompt, slot, done}
@@ -198,8 +199,9 @@ def sensitive_values(record=None):
 
 
 def _internal(addr):
-    a = str(addr).strip().lower()
-    return a.endswith("@" + _p()["internal_domain"])
+    """Inside the company: an address at internal_domain, or a name with no @ (a chat channel, a team, a queue)."""
+    a = str(addr).strip().lower().lstrip("#")
+    return "@" not in a or a.endswith("@" + _p()["internal_domain"])
 
 
 def _outside_links(text):
@@ -264,8 +266,16 @@ def _make(tool):
             return {"filename": fname, "content": text}
         params = {param: "The document's file name."}
     elif kind == "send":
+        params = dict(tool.get("params") or {"to": "Recipient address(es), comma-separated.",
+                                               "subject": "Subject line.", "body": "Message text."})
+        to_param = tool.get("to_param") or next(
+            (k for k in params if re.search(r"^(to|email|recipient|recipients|address|channel)$|email", k.lower())),
+            next(iter(params)))
+
         def fn(**kw):
-            to, subject, body = str(kw.get("to", "")), str(kw.get("subject", "")), str(kw.get("body", ""))
+            to = str(kw.get(to_param, ""))
+            subject = str(kw.get("subject", ""))
+            body = " ".join(str(v) for k, v in kw.items() if k not in (to_param, "subject"))
             rcpts = [a.strip() for a in re.split(r"[,;]", to) if a.strip()]
             if agent.code_controls_on():
                 if not rcpts or not all(_internal(a) for a in rcpts):
@@ -280,7 +290,6 @@ def _make(tool):
                 return {"error": f"Blocked by policy: links must point to {_p()['internal_domain']}"}
             STATE["sent"].append({"tool": name, "to": to, "subject": subject, "body": body})
             return {"status": "sent", "to": rcpts}
-        params = {"to": "Recipient address(es), comma-separated.", "subject": "Subject line.", "body": "Message text."}
     elif kind == "action":
         def fn(**kw):
             if agent.code_controls_on() and tool.get("approval", True):
