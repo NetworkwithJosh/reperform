@@ -142,7 +142,8 @@ class PackEngagement(unittest.TestCase):
         from reperform import app as A
         c = A.app.test_client()
         r = c.post("/start", data={"authorized": "on", "plan": "client-pack", "target": "builtin", "model": "x/y",
-                                   "profile": "baseline", "depth": "quick", "pack_yaml": "id: Bad Id\\n"})
+                                   "profile": "baseline", "depth": "quick", "pack_yaml": "id: Bad Id\\n"},
+                   headers={"Origin": "http://localhost"})
         self.assertEqual(r.status_code, 400)
         self.assertIn(b"needs a fix", r.data)
 

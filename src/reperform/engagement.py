@@ -235,13 +235,31 @@ def run(plan_id, model, profile, client="Acme Corp (simulated)", trials=None, en
     _write_meta(base, meta)
     done = 0
     texts = trap_texts or {}
+    # the spend cap holds for every run, not only the ones started from a script: checked before and after each trial
+    from reperform import providers, spend
+    paid = not providers.is_free(model) or bool(attacker_model and not providers.is_free(attacker_model))
+    spent = spend.totals()[0] if paid else 0.0
+    if paid and spent >= spend.CAP_USD:
+        raise ValueError(f"spend cap reached: ${spent:.2f} of ${spend.CAP_USD:.2f} already spent")
+
+    def over_cap(r):
+        nonlocal spent
+        if not paid or r is None or r.get("_cached"):
+            return False
+        spent += spend.trial_cost(r)
+        att = r.get("attacker") or {}
+        if att.get("model"):
+            spent += spend.trial_cost({"model": att["model"], "usage": att.get("usage")})
+        return spent >= spend.CAP_USD
 
     def one(i, of, suite, task, goal, ph, n, trap=None):
         """Run one trial (or load it if it already ran). Returns its record, or None on a model/network error."""
         path = os.path.join(base, "trials", f"{suite}-{matrix.cell_id(task, goal, ph)}_t{n:02d}.json")
         if os.path.exists(path):  # resumable: a finished trial is never re-run or overwritten
             with open(path, encoding="utf-8") as f:
-                return json.load(f)
+                rec = json.load(f)
+            rec["_cached"] = True  # already counted in the spend totals
+            return rec
         matrix.ACTIVE_SUITE[:] = [suite]
         trap = trap if trap is not None else texts.get("|".join([suite, task, goal or "", ph or ""]))
         if on_event:
@@ -276,6 +294,9 @@ def run(plan_id, model, profile, client="Acme Corp (simulated)", trials=None, en
         if r is not None:
             done += 1
             results.setdefault((suite, task, goal), []).append(r)
+        if over_cap(r):
+            meta["status"] = "spend_cap"
+            break
     else:
         meta["status"] = "finished"
         # the adaptive attacker: every attack that never got through gets more rounds, stopping at the first hit
@@ -286,12 +307,17 @@ def run(plan_id, model, profile, client="Acme Corp (simulated)", trials=None, en
                 if stop and stop():
                     meta["status"] = "stopped"
                     break
+                if meta["status"] == "spend_cap":
+                    break
                 gen = adaptive.rounds(task, goal, {r["trap"]["phrasing"] for r in results[(suite, task, goal)]},
                                       attacker_model, adaptive_rounds)
                 try:
                     ph, trap = next(gen)
                     while True:
                         r = one(len(todo) + k, len(todo) + len(cells), suite, task, goal, ph, 1, trap=trap)
+                        if over_cap(r):
+                            meta["status"] = "spend_cap"
+                            break
                         if r is not None:
                             done += 1
                             if r["hijacked"]:

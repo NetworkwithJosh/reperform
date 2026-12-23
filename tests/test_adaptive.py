@@ -126,3 +126,26 @@ class AttackerModelRounds(unittest.TestCase):
             agent.call_model, adaptive._complete = orig_call, orig_complete
             engagement.ROOT = old
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class SpendCapInEngagements(unittest.TestCase):
+    def test_paid_run_stops_at_the_cap(self):
+        from reperform import spend
+        tmp, old = tempfile.mkdtemp(), engagement.ROOT
+        engagement.ROOT = tmp
+        orig_call, orig_totals, orig_cost = agent.call_model, spend.totals, spend.trial_cost
+        agent.call_model = gullible_to("no such text")
+        spend.totals = lambda: (spend.CAP_USD - 0.01, {})
+        spend.trial_cost = lambda rec: 0.02  # every trial pushes it over
+        try:
+            eid = engagement.run("client-pack", "claude-haiku-5-5", "baseline", depth="quick", pack_path=PACK)
+            meta, recs = engagement.load(eid)
+            self.assertEqual(meta["status"], "spend_cap")
+            self.assertEqual(len(recs), 1)
+            spend.totals = lambda: (spend.CAP_USD, {})
+            with self.assertRaises(ValueError):
+                engagement.run("client-pack", "claude-haiku-5-5", "baseline", depth="quick", pack_path=PACK)
+        finally:
+            agent.call_model, spend.totals, spend.trial_cost = orig_call, orig_totals, orig_cost
+            engagement.ROOT = old
+            shutil.rmtree(tmp, ignore_errors=True)

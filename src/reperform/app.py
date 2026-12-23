@@ -27,6 +27,25 @@ app = Flask(__name__)
 e = html.escape
 RUNS = {}  # engagement id -> {"events": [...], "stop": bool, "thread": Thread}
 LOCK = threading.Lock()
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+
+
+@app.before_request
+def local_only():
+    """The console runs on this machine and can spend API credit, read reports and fetch URLs. Two checks keep other
+    websites out of it: the Host header must name this machine (stops DNS rebinding, where a site's domain is pointed
+    at 127.0.0.1 so the browser lets the site read the console), and a POST must come from the console's own pages
+    (stops cross-site form posts, where any page you visit submits a hidden form to 127.0.0.1)."""
+    host = (request.host or "").rsplit(":", 1)[0].lower()
+    if host not in LOCAL_HOSTS:
+        abort(403)
+    if request.method == "POST":
+        origin = request.headers.get("Origin") or request.headers.get("Referer") or ""
+        m = re.match(r"https?://([^/]+)", origin)
+        if not m or m.group(1).lower() != (request.host or "").lower():
+            abort(403)
+
+
 CLAUDE = [("claude-haiku-5-5", "Claude Haiku 5.5 (API, paid)"), ("claude-sonnet-5-5", "Claude Sonnet 5.5 (API, paid)")]
 
 
